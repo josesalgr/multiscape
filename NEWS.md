@@ -1,3 +1,15 @@
+# multiscape 1.4.4
+
+* Action fragmentation now uses the network induced by feasible action pairs
+  automatically. Native C++ single-objective construction, multi-objective
+  coefficient vectors and reported values use the same domain. 
+
+* Multi-objective solves upscale constraint rows whose maximum absolute
+  coefficient is below one, using a positive factor capped at 1e6. The same
+  factor multiplies both the row and its right-hand side in the solver copy;
+  objective units, compiled matrices and postsolve feasibility checks are
+  unchanged. 
+  
 # multiscape 1.4.3
 
 * Fixed multi-objective cost evaluation after locked-out actions are

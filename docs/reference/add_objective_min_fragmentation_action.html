@@ -21,7 +21,7 @@ rather than only for the union of managed planning units."><meta property="og:im
 
     <a class="navbar-brand me-2" href="../index.html">multiscape</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.4</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -126,6 +126,12 @@ a previously registered spatial relation. For neighbouring units
 \(i\) and \(j\), \(b_{ija}=x_{ia} \land x_{ja}\) represents
 whether the same action \(a\) occurs in both units. Adjacency of
 different actions does not form a continuous patch of either action.</p>
+<p>For each action, the relation is restricted automatically to its feasible
+planning-unit/action pairs (as supplied through <code>include_pairs</code> and
+retained in the compiled model). An off-diagonal link contributes only if
+that action is feasible at both endpoints. A feasible but unselected action
+remains in this domain. No extra argument or correction objective is needed.
+Self-boundary weights contribute only where that action is feasible.</p>
 <p>Use <code>actions</code> to select which action patterns contribute,
 <code>action_weights</code> to adjust their relative importance, and
 <code>weight_multiplier</code> to scale spatial relation weights.</p>

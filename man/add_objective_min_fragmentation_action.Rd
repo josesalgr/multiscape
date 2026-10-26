@@ -49,6 +49,13 @@ a previously registered spatial relation. For neighbouring units
 whether the same action \eqn{a} occurs in both units. Adjacency of
 different actions does not form a continuous patch of either action.
 
+For each action, the relation is restricted automatically to its feasible
+planning-unit/action pairs (as supplied through \code{include_pairs} and
+retained in the compiled model). An off-diagonal link contributes only if
+that action is feasible at both endpoints. A feasible but unselected action
+remains in this domain. No extra argument or correction objective is needed.
+Self-boundary weights contribute only where that action is feasible.
+
 Use \code{actions} to select which action patterns contribute,
 \code{action_weights} to adjust their relative importance, and
 \code{weight_multiplier} to scale spatial relation weights.

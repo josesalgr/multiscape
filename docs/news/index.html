@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">multiscape</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.4</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -58,6 +58,11 @@
       <small>Source: <a href="https://github.com/josesalgr/multiscape/blob/HEAD/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.4.4" id="multiscape-144">multiscape 1.4.4<a class="anchor" aria-label="anchor" href="#multiscape-144"></a></h2>
+<ul><li><p>Action fragmentation now uses the network induced by feasible action pairs automatically. Native C++ single-objective construction, multi-objective coefficient vectors and reported values use the same domain.</p></li>
+<li><p>Multi-objective solves upscale constraint rows whose maximum absolute coefficient is below one, using a positive factor capped at 1e6. The same factor multiplies both the row and its right-hand side in the solver copy; objective units, compiled matrices and postsolve feasibility checks are unchanged.</p></li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.4.3" id="multiscape-143">multiscape 1.4.3<a class="anchor" aria-label="anchor" href="#multiscape-143"></a></h2>
 <ul><li><p>Fixed multi-objective cost evaluation after locked-out actions are removed from the model. Reported costs and automatic epsilon bounds now use the decoded selections from the solved model.</p></li>

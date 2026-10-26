@@ -223,12 +223,15 @@ Rcpp::List rcpp_add_objective_min_fragmentation_actions(
       const int e = edge_index.at(edge_key_undirected(a, b));
       const double scale = weight * weight_multiplier * aw * we;
       auto iti = xcol.find(key2(i1, act));
+      auto itj = xcol.find(key2(j1, act));
+      // An action's network is induced by its feasible decision pairs.
+      // A missing action endpoint is outside that network, not selected zero.
+      if (iti == xcol.end() || itj == xcol.end()) continue;
       if (iti != xcol.end()) {
         op->_obj[static_cast<std::size_t>(iti->second)] += scale;
         sum_linear_added += scale;
       }
       if (!directed) {
-        auto itj = xcol.find(key2(j1, act));
         if (itj != xcol.end()) {
           op->_obj[static_cast<std::size_t>(itj->second)] += scale;
           sum_linear_added += scale;
@@ -245,6 +248,7 @@ Rcpp::List rcpp_add_objective_min_fragmentation_actions(
   full_tag +=
     "kind=objective_add"
     ";component=min_fragmentation_actions_by_action"
+    ";domain=feasible_action_pairs"
     ";form=" + std::string(directed ? "directed_dependency" : "undirected_cut") +
       ";weight=" + std::to_string(weight) +
       ";multiplier=" + std::to_string(weight_multiplier) +

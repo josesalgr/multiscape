@@ -4457,6 +4457,11 @@ NULL
   objective_scale <- if (mo_numeric) .pa_positive_objective_scale(model$obj) else 1
   model$obj <- model$obj * objective_scale
 
+  # Apply equivalent row units before any solver adapter sees the MO model.
+  # Keep the compiled model intact and retain factors for reproducibility.
+  row_scaling <- if (mo_numeric) .pa_upscale_small_rows(model) else NULL
+  if (mo_numeric) model <- row_scaling$model
+
   # Constant ecological objectives can create empty constraint rows. Check
   # their feasibility explicitly: some solver adapters omit such rows.
   empty_rows <- Matrix::rowSums(abs(model$A)) == 0
@@ -4482,6 +4487,7 @@ NULL
     solver_params = solver_params_user
   )
   if (mo_numeric) solve_args$objective_scale <- objective_scale
+  if (mo_numeric) solve_args$row_scaling <- row_scaling$factors
   if (!is.null(initial_solution)) solve_args$warm_start <- TRUE
 
   # ------------------------------------------------------------

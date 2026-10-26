@@ -16,7 +16,7 @@ test_that('cost and action fragmentation aliases agree with solver scalar values
       set_solver_cbc(gap_limit=0,verbose=FALSE)
     s <- solve(p); v <- get_objectives(s)
     expect_equal(v$cost,5,tolerance=1e-7)
-    expect_equal(v$spatial,if(directed) 0 else 5,tolerance=1e-7)
+    expect_equal(v$spatial,if(directed) 0 else 2,tolerance=1e-7)
     expect_equal(s$solution$solutions[[1]]$solution$objective,v$cost+2*v$spatial,tolerance=1e-7)
   }
 })

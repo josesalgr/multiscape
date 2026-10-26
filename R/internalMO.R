@@ -265,6 +265,10 @@
     for (r in seq_along(ip1)) {
       i <- ip1[r]; j <- ip2[r]; wij <- ww[r]
       xi0 <- unname(x_map[key2(i, act)])[1]
+      xj0 <- unname(x_map[key2(j, act)])[1]
+      # Direct induced-network construction: unavailable pairs never enter
+      # this objective. No auxiliary feature or subtractive objective exists.
+      if (!is.finite(xi0) || !is.finite(xj0)) next
       if (i == j) {
         if (directed) stop("Directed spatial relations cannot contain self-arcs.", call. = FALSE)
         if (is.finite(xi0)) v[xi0 + 1L] <- v[xi0 + 1L] + weight_multiplier * awi * wij
@@ -3490,8 +3494,10 @@
     x_i <- numeric(n_pu)
     idx_act <- da_sub$internal_action == act
     if (any(idx_act)) x_i[da_sub$internal_pu[idx_act]] <- x_bin[idx_act]
+    available <- da_sub$internal_pu[idx_act]
     for (r in seq_along(ip1)) {
       i <- ip1[r]; j <- ip2[r]; wij <- ww[r]
+      if (!(i %in% available) || !(j %in% available)) next
       if (i == j) {
         if (directed) stop("Directed spatial relations cannot contain self-arcs.", call. = FALSE)
         val <- val + awi * wij * x_i[i]
