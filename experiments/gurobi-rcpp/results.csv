@@ -1,0 +1,10 @@
+"case","status","objective_R","objective_Rcpp","delta","same_x"
+"binary_unique","OPTIMAL",1,1,0,TRUE
+"integer_max","OPTIMAL",9,9,0,TRUE
+"continuous_mixed_senses","OPTIMAL",4,4,0,TRUE
+"mixed_types_offset","OPTIMAL",9,9,0,TRUE
+"alternative_optima","OPTIMAL",1,1,0,TRUE
+"infeasible","INFEASIBLE",NA,NA,NA,NA
+"unbounded","UNBOUNDED",NA,NA,NA,NA
+"negative_lower_bound","OPTIMAL",-3,-3,0,TRUE
+"spatial_coverage_boundary","OPTIMAL",10.2,10.2,0,TRUE
