@@ -11,9 +11,51 @@ void checked(int code, GRBenv* env) {
   if (code) stop("Gurobi error %d: %s", code, env ? GRBgeterrormsg(env) : "environment creation failed");
 }
 
+struct MipsolEvent {
+  double seconds, objective, bound, nodes, recomputed;
+  int solution_count;
+};
+struct MipsolRecorder {
+  std::vector<MipsolEvent> events;
+  std::vector<double> objective, candidate;
+  double constant = 0;
+  int error = 0;
+  int seen = 0;
+  int dropped = 0;
+};
+
+// Only native C++ and Gurobi calls here: no R allocation, printing or R callback.
+// Gurobi serializes callbacks for a synchronous GRBoptimize call.
+int __stdcall record_mipsol_callback(GRBmodel*, void* cbdata, int where,
+                                    void* userdata) noexcept {
+  if (where != GRB_CB_MIPSOL) return 0;
+  auto& log = *static_cast<MipsolRecorder*>(userdata);
+  try {
+    ++log.seen;
+    if (log.events.size() >= 10000) { ++log.dropped; return 0; }
+    MipsolEvent event{};
+    int code;
+    if ((code=GRBcbget(cbdata,where,GRB_CB_RUNTIME,&event.seconds)) ||
+        (code=GRBcbget(cbdata,where,GRB_CB_MIPSOL_OBJ,&event.objective)) ||
+        (code=GRBcbget(cbdata,where,GRB_CB_MIPSOL_OBJBND,&event.bound)) ||
+        (code=GRBcbget(cbdata,where,GRB_CB_MIPSOL_NODCNT,&event.nodes)) ||
+        (code=GRBcbget(cbdata,where,GRB_CB_MIPSOL_SOLCNT,&event.solution_count)) ||
+        (code=GRBcbget(cbdata,where,GRB_CB_MIPSOL_SOL,log.candidate.data()))) {
+      log.error=code; return 1;
+    }
+    event.recomputed=log.constant;
+    for (size_t j=0;j<log.candidate.size();++j)
+      event.recomputed+=log.objective[j]*log.candidate[j];
+    log.events.push_back(event);
+    return 0;
+  } catch (...) {
+    log.error=-1; return 1; // Never let an exception cross Gurobi's C boundary.
+  }
+}
+
 // Experimental linear models only; all vectors must be supplied explicitly.
 // [[Rcpp::export]]
-List solve_gurobi_rcpp(List input, List params) {
+List solve_gurobi_rcpp(List input, List params, bool record_mipsol = false) {
   CharacterVector fields = input.names();
   for (auto f : fields) {
     std::string key = as<std::string>(f);
@@ -86,7 +128,24 @@ List solve_gurobi_rcpp(List input, List params) {
     checked(GRBupdatemodel(rawmodel),rawenv);
     checked(GRBsetdblattrarray(rawmodel,"Start",0,n,start.begin()),rawenv);
   }
-  checked(GRBoptimize(rawmodel),rawenv);
+  // Userdata remains alive throughout optimization and callback detachment.
+  MipsolRecorder recorder;
+  if (record_mipsol) {
+    recorder.objective.assign(obj.begin(),obj.end());
+    recorder.candidate.resize(n);
+    recorder.constant=input.containsElementNamed("objcon") ? as<double>(input["objcon"]) : 0;
+    recorder.events.reserve(64);
+    checked(GRBsetcallbackfunc(rawmodel,record_mipsol_callback,&recorder),rawenv);
+  }
+  err=GRBoptimize(rawmodel);
+  if (record_mipsol) {
+    // Detach while userdata still exists, including on an optimizer error.
+    int detach=GRBsetcallbackfunc(rawmodel,nullptr,nullptr);
+    if (recorder.error==-1) stop("Native MIPSOL recorder failed");
+    checked(recorder.error,rawenv);
+    checked(detach,rawenv);
+  }
+  checked(err,rawenv);
   int status=0, count=0;
   checked(GRBgetintattr(rawmodel,"Status",&status),rawenv);
   checked(GRBgetintattr(rawmodel,"SolCount",&count),rawenv);
@@ -100,6 +159,21 @@ List solve_gurobi_rcpp(List input, List params) {
     checked(GRBgetdblattrarray(rawmodel,"X",0,n,x.begin()),rawenv);
     checked(GRBgetdblattr(rawmodel,"ObjVal",&value),rawenv);
     out["x"]=x; out["objval"]=value;
+  }
+  if (record_mipsol) {
+    int size=recorder.events.size();
+    NumericVector seconds(size), objective(size), bound(size), nodes(size), recomputed(size);
+    IntegerVector solutions(size);
+    for (int k=0;k<size;++k) {
+      const auto& e=recorder.events[k];
+      seconds[k]=e.seconds; objective[k]=e.objective; bound[k]=e.bound;
+      nodes[k]=e.nodes; recomputed[k]=e.recomputed; solutions[k]=e.solution_count;
+    }
+    out["mipsol_events"]=DataFrame::create(_["seconds"]=seconds,_["objective"]=objective,
+      _["bound"]=bound,_["nodes"]=nodes,_["solution_count"]=solutions,
+      _["objective_from_x"]=recomputed);
+    out["mipsol_seen"]=recorder.seen;
+    out["mipsol_dropped"]=recorder.dropped;
   }
   return out;
 }

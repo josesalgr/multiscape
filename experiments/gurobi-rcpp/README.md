@@ -132,3 +132,53 @@ at cost 6,885; at the original targets they choose 8,664 actions at cost
 22,637. All 155 targets are satisfied in both feasible scenarios, also when
 recomputed from the original action outcomes. These results establish parity
 for this suite, not for every possible multiscape formulation.
+
+## First native callback: MIPSOL recorder
+
+```r
+source("experiments/gurobi-rcpp/load-bridge.R")
+result <- solve_gurobi_rcpp(model, params, record_mipsol = TRUE)
+result$mipsol_events
+```
+
+This opt-in experiment registers a real native callback with
+`GRBsetcallbackfunc` before `GRBoptimize`. On each `GRB_CB_MIPSOL` event it reads
+elapsed time, candidate objective, bound, node count, Gurobi's solution counter
+and candidate vector via `GRBcbget`. It independently recomputes the objective
+from that vector and records the scalar results. The candidate buffer is reused;
+full vectors are not retained. MIPSOL candidates need not improve on previous
+ones; Gurobi's solution counter is not treated as an event identifier.
+
+The callback contains only native C++/Gurobi operations, without calling R or
+allocating R objects. Native exceptions/query failures are contained at the C
+boundary and reported as R errors after optimization. Data belongs to one solve
+and the callback is detached before releasing it. Recording is capped at 10,000
+events; `mipsol_seen` and `mipsol_dropped` disclose truncation. Output R objects
+are constructed after optimization. This records progress; it does not add
+constraints, stop the search, or invoke arbitrary R callback functions.
+It is not yet wired into the production `set_solver_gurobi()` interface.
+
+Run the measured regression experiment after generating the real-model captures:
+
+```sh
+Rscript experiments/gurobi-rcpp/callback-tests.R
+```
+
+The script replays all 10 actual multiscape models with the same parameters
+through the official R interface, plain Rcpp and Rcpp with the callback. On
+2026-12-01 it recorded **49 MIPSOL events**, with no truncation. All three paths
+agreed on nine optimal results and one infeasible case. Optimal objectives were
+identical, final vectors with/without the callback had no changed variables,
+and final primal violations were zero. Captured candidate objectives agreed
+with the objective recomputed from each callback vector. Epsilon transition
+warm starts were retained. Additional checks cover LPs (no MIPSOL events),
+maximization with an objective constant, two threads and repeated solves.
+
+`callback-results/` contains the comparisons, per-event CSV, environment and
+progress figure. The figure plots the best observed MIPSOL candidate and the
+bound sampled at MIPSOL events, not continuous monitoring of bound updates.
+Runtimes are single-run diagnostics, not a callback overhead benchmark.
+
+API references:
+[callback registration and queries](https://docs.gurobi.com/projects/optimizer/en/12.0/reference/c/logging.html),
+[callback event codes](https://docs.gurobi.com/projects/optimizer/en/12.0/reference/numericcodes/callbacks.html).

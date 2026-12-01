@@ -1,0 +1,25 @@
+PASS: 10 captured multiscape models, LP, maximization/offset, two threads, repeated solves.
+Total MIPSOL events: 49
+R version 4.4.1 (2024-06-14 ucrt)
+Platform: x86_64-w64-mingw32/x64
+Running under: Windows 11 x64 (build 26200)
+
+Matrix products: default
+
+
+locale:
+[1] C
+system code page: 65001
+
+time zone: Europe/Madrid
+tzcode source: internal
+
+attached base packages:
+[1] stats     graphics  grDevices utils     datasets  methods   base
+
+other attached packages:
+[1] Matrix_1.7-0
+
+loaded via a namespace (and not attached):
+[1] compiler_4.4.1 tools_4.4.1    Rcpp_1.1.1     slam_0.1-55    grid_4.4.1
+[6] gurobi_12.0-2  lattice_0.22-6
