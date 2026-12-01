@@ -1,1 +1,5 @@
 Makevars.local
+*.local.log
+real-results/captures/
+real-results/*-map.rds
+real-results/action-decisions.rds

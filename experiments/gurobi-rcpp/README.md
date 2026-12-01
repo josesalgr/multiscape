@@ -26,8 +26,9 @@ Rscript experiments/gurobi-rcpp/run.R path/to/model-directory report.csv
 
 Each `.rds` must contain one explicit model list with `A` (dgCMatrix), `obj`,
 `rhs`, `sense`, `lb`, `ub`, `vtype` and `modelsense`; `objcon` is optional.
-Only linear B/I/C models are supported. Other fields, including quadratic,
-general constraints and starts, fail explicitly. This is a prototype, not a
+Only linear B/I/C models are supported, including optional `start` vectors
+(missing start entries remain unspecified). Other fields, including quadratic
+and general constraints, fail explicitly. This is a prototype, not a
 drop-in replacement for the official R interface. Do not silently remove
 unsupported mathematical fields to make a model pass.
 
@@ -64,5 +65,70 @@ RAII releases the model and environment on success or C++ exceptions.
 The Windows loader links directly to the Gurobi C DLL. No Gurobi binaries,
 headers or license files are committed.
 
-Next: compare exported multiscape models (including runtime updates and numeric
-conditioning) before integrating the bridge or adding callbacks.
+## Actual multiscape models
+
+With this checkout of multiscape installed, run:
+
+```sh
+Rscript experiments/gurobi-rcpp/real-models.R
+Rscript experiments/gurobi-rcpp/plot-real-results.R
+```
+
+`real-models.R` builds actual `Problem` objects through the package API and
+traces entry/exit of the official Gurobi R function. It copies the model at the
+solver boundary, **after** multiscape's runtime updates, objective scaling and
+row conditioning. After the official solve returns, it solves that identical
+mathematical model with the same parameters through Rcpp. Multiscape keeps the
+official result; its production integration is not modified. The trace is
+removed on exit. Solver-availability probes are excluded.
+
+The audited metadata whitelist removes only multiscape bookkeeping (registry,
+offsets, redundant bounds, etc.). Any unexpected fields fail explicitly.
+Warm starts are preserved in both interfaces. Both receive one thread, seed 1,
+zero relative/absolute MIP gap and a 180-second limit per solver call.
+`DualReductions = 0` distinguishes infeasibility from unboundedness.
+
+Coverage:
+
+- The bundled 64-unit spatial **simulated** landscape: minimum cost, three
+  weighted cost/fragmentation runs and three epsilon-constraint runs. The latter
+  include changing right-hand sides and transition warm starts.
+- The **full real Meseta Iberica dataset**, with 11,109 units, 155 features and
+  four actions: minimum implementation cost, at most one action per unit, at
+  0.5x, 1x and 1.5x the original absolute targets. No spatial penalty is added
+  to these three real-data models. The supplied zero reference and explicit
+  action outcomes are retained, as in the repository tutorial.
+
+Every comparison requires the same solver status. Feasible cases require
+`OPTIMAL` from both interfaces, relative objective difference <= 1e-8,
+independently recomputed objectives and maximum absolute
+row/bound/integrality violations <= 1e-6 in the exact model units. Binary and
+action decision differences are reported separately: alternative optima need
+not have identical vectors. These are checks at the solver boundary, not a
+second full multiobjective workflow driven by the Rcpp outputs.
+Infeasible cases require `INFEASIBLE` with no solution from either interface.
+`validate-real-inputs.R` also recomputes coverage and implementation costs
+directly from the original Meseta tables, independently of the compiled matrix.
+If the 1.5x scenario is infeasible, it requires a certificate that some targets
+exceed even the feature-wise maximum attainable outcome.
+
+`real-results/comparison.csv` contains the measured comparisons and solver
+runtimes; timings are diagnostic single runs, not a speed benchmark. PNG figures
+summarize the results and map the original-target Meseta decisions. Full input
+captures, map inputs and decision vectors are retained locally under
+`real-results/` but ignored by Git; the scripts regenerate them. Environment
+versions are recorded in `real-results/session.txt`.
+
+Measured on 2026-12-01: all 10 actual solver calls agreed. Nine were optimal,
+with exactly zero objective difference, no differing binary/action decisions,
+and zero measured row/bound/integrality violations. The 1.5x Meseta scenario
+was infeasible through both interfaces. Its data-level certificate identifies
+27 targets exceeding feature-wise capacity (for example CARBON requests
+12,994.8 units but at most 11,109 are available).
+
+Each Meseta model contains 55,545 variables, 66,806 constraints and 1,512,698
+nonzero coefficients. At 0.5x targets both interfaces choose 4,332 actions
+at cost 6,885; at the original targets they choose 8,664 actions at cost
+22,637. All 155 targets are satisfied in both feasible scenarios, also when
+recomputed from the original action outcomes. These results establish parity
+for this suite, not for every possible multiscape formulation.

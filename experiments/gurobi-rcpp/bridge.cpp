@@ -19,7 +19,7 @@ List solve_gurobi_rcpp(List input, List params) {
     std::string key = as<std::string>(f);
     if (key != "A" && key != "obj" && key != "rhs" && key != "sense" &&
         key != "lb" && key != "ub" && key != "vtype" && key != "modelsense" &&
-        key != "objcon") stop("Unsupported model field: %s", key.c_str());
+        key != "objcon" && key != "start") stop("Unsupported model field: %s", key.c_str());
   }
   S4 a(input["A"]);
   if (!a.is("dgCMatrix")) stop("A must be a dgCMatrix");
@@ -76,12 +76,25 @@ List solve_gurobi_rcpp(List input, List params) {
   checked(GRBaddvars(rawmodel,n,ax.size(),ap.begin(),ai.begin(),ax.begin(),obj.begin(),lb.begin(),ub.begin(),vtype.data(),nullptr),rawenv);
   checked(GRBsetintattr(rawmodel,"ModelSense",direction=="min" ? 1 : -1),rawenv);
   if (input.containsElementNamed("objcon")) checked(GRBsetdblattr(rawmodel,"ObjCon",as<double>(input["objcon"])),rawenv);
+  if (input.containsElementNamed("start")) {
+    NumericVector start = clone(as<NumericVector>(input["start"]));
+    if (start.size()!=n) stop("Inconsistent start dimensions");
+    for (double& value : start) {
+      if (R_IsNA(value) || R_IsNaN(value)) value=GRB_UNDEFINED;
+      else if (!R_finite(value)) stop("Invalid start value");
+    }
+    checked(GRBupdatemodel(rawmodel),rawenv);
+    checked(GRBsetdblattrarray(rawmodel,"Start",0,n,start.begin()),rawenv);
+  }
   checked(GRBoptimize(rawmodel),rawenv);
   int status=0, count=0;
   checked(GRBgetintattr(rawmodel,"Status",&status),rawenv);
   checked(GRBgetintattr(rawmodel,"SolCount",&count),rawenv);
   const char* statuses[] = {"UNKNOWN","LOADED","OPTIMAL","INFEASIBLE","INF_OR_UNBD","UNBOUNDED","CUTOFF","ITERATION_LIMIT","NODE_LIMIT","TIME_LIMIT","SOLUTION_LIMIT","INTERRUPTED","NUMERIC","SUBOPTIMAL","INPROGRESS","USER_OBJ_LIMIT","WORK_LIMIT","MEM_LIMIT"};
   List out = List::create(_["status"]=status>=0 && status<=17 ? statuses[status] : "UNKNOWN");
+  double runtime=0;
+  checked(GRBgetdblattr(rawmodel,"Runtime",&runtime),rawenv);
+  out["runtime"]=runtime;
   if (count>0) {
     NumericVector x(n); double value=0;
     checked(GRBgetdblattrarray(rawmodel,"X",0,n,x.begin()),rawenv);

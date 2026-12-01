@@ -1,26 +1,8 @@
 # Run from repository root: Rscript experiments/gurobi-rcpp/run.R
 # Optional arguments: directory with .rds linear Gurobi model lists; output CSV.
 suppressPackageStartupMessages(library(Matrix))
-stopifnot(requireNamespace("Rcpp"), requireNamespace("gurobi"))
 args <- commandArgs(trailingOnly = TRUE)
-home <- Sys.getenv("GUROBI_HOME")
-stopifnot(nzchar(home), dir.exists(home))
-`%||%` <- function(x, y) if (is.null(x)) y else x
-Sys.setenv(PKG_CPPFLAGS = paste0('-I"', file.path(home, "include"), '"'))
-if (.Platform$OS.type == "windows") {
-  dlls <- list.files(file.path(home, "bin"), "^gurobi[0-9]+[.]dll$", full.names = TRUE)
-  stopifnot(length(dlls) == 1L)
-  # MinGW can link directly to the C DLL; no MSVC C++ library is needed.
-  Sys.setenv(PKG_LIBS = paste0('"', normalizePath(dlls, winslash = "/"), '"'))
-  Sys.setenv(PATH = paste(file.path(home, "bin"), Sys.getenv("PATH"), sep = .Platform$path.sep))
-  dyn.load(dlls)
-} else {
-  libs <- list.files(file.path(home, "lib"), "^libgurobi[0-9]+[.](so|dylib)$", full.names = TRUE)
-  stopifnot(length(libs) == 1L)
-  Sys.setenv(PKG_LIBS = paste0('"', libs, '" -Wl,-rpath,"', file.path(home, "lib"), '"'))
-}
-Rcpp::sourceCpp("experiments/gurobi-rcpp/bridge.cpp")
-
+source("experiments/gurobi-rcpp/load-bridge.R")
 make_model <- function(A, obj, rhs, sense, vtype = rep("B", length(obj)),
                        lb = rep(0, length(obj)), ub = rep(1, length(obj)),
                        modelsense = "min", objcon = 0) {
@@ -96,6 +78,11 @@ bad <- models$binary_unique; bad$Q <- Diagonal(3)
 stopifnot(inherits(try(solve_gurobi_rcpp(bad,params),silent=TRUE),"try-error"))
 stopifnot(inherits(try(solve_gurobi_rcpp(models$binary_unique,list(NotAParameter=1)),silent=TRUE),"try-error"))
 stopifnot(solve_gurobi_rcpp(models$binary_unique,params)$status=="OPTIMAL")
+started <- models$binary_unique
+started$start <- c(1,NA_real_,NA_real_)
+stopifnot(solve_gurobi_rcpp(started,params)$objval==gurobi::gurobi(started,params)$objval)
+started$start <- 1
+stopifnot(inherits(try(solve_gurobi_rcpp(started,params),silent=TRUE),"try-error"))
 output <- if(length(args)>=2) args[2] else file.path(tempdir(),"gurobi-rcpp-parity.csv")
 write.csv(result,output,row.names=FALSE)
 cat("PASS:", nrow(result), "models; unsupported-field and parameter-error checks.\nResults:",output,"\n")

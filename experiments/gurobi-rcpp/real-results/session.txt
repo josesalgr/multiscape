@@ -1,0 +1,31 @@
+multiscape: 1.4.4
+Gurobi R: 12.0.2
+R version 4.4.1 (2024-06-14 ucrt)
+Platform: x86_64-w64-mingw32/x64
+Running under: Windows 11 x64 (build 26200)
+
+Matrix products: default
+
+
+locale:
+[1] C
+system code page: 65001
+
+time zone: Europe/Madrid
+tzcode source: internal
+
+attached base packages:
+[1] stats     graphics  grDevices utils     datasets  methods   base     
+
+other attached packages:
+[1] Matrix_1.7-0     multiscape_1.4.4
+
+loaded via a namespace (and not attached):
+ [1] vctrs_0.7.3        slam_0.1-55        cli_3.6.6          rlang_1.2.0       
+ [5] gurobi_12.0-2      DBI_1.3.0          KernSmooth_2.23-24 generics_0.1.4    
+ [9] proto_1.0.0        sf_1.1-0           assertthat_0.2.1   glue_1.8.1        
+[13] e1071_1.7-17       grid_4.4.1         classInt_0.4-11    tibble_3.3.1      
+[17] lifecycle_1.0.5    compiler_4.4.1     dplyr_1.2.1        Rcpp_1.1.1        
+[21] pkgconfig_2.0.3    lattice_0.22-6     R6_2.6.1           class_7.3-22      
+[25] tidyselect_1.2.1   pillar_1.11.1      parallel_4.4.1     magrittr_2.0.5    
+[29] tools_4.4.1        proxy_0.4-29       units_1.0-1       
