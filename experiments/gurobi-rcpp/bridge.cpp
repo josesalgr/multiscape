@@ -2,6 +2,8 @@
 #include <gurobi_c.h>
 #include <memory>
 #include <cmath>
+#include <queue>
+#include <algorithm>
 using namespace Rcpp;
 
 // C API avoids the compiler-specific ABI of Gurobi's C++ libraries.
@@ -27,7 +29,131 @@ struct MipsolRecorder {
   int root = 0, cuts = 0, rejected = 0;
   std::vector<int> columns;
   std::vector<std::vector<int>> adjacency;
+  bool fractional = false;
+  int node_calls = 0, fractional_cuts = 0, mincut_calls = 0;
 };
+
+// Dinic on a split-vertex network. Residual capacities are native doubles.
+struct CutNetwork {
+  struct Edge { int to, reverse; double capacity; };
+  std::vector<std::vector<Edge>> graph;
+  std::vector<int> level, next;
+  explicit CutNetwork(int n): graph(n),level(n),next(n) {}
+  void add(int from,int to,double capacity) {
+    Edge forward{to,static_cast<int>(graph[to].size()),capacity};
+    Edge reverse{from,static_cast<int>(graph[from].size()),0};
+    graph[from].push_back(forward); graph[to].push_back(reverse);
+  }
+  bool levels(int source,int target) {
+    std::fill(level.begin(),level.end(),-1); std::queue<int> queue;
+    level[source]=0; queue.push(source);
+    while(!queue.empty()) {
+      int v=queue.front(); queue.pop();
+      for(const auto& edge:graph[v]) if(edge.capacity>1e-10 && level[edge.to]<0) {
+        level[edge.to]=level[v]+1; queue.push(edge.to);
+      }
+    }
+    return level[target]>=0;
+  }
+  double send(int v,int target,double amount) {
+    if(v==target) return amount;
+    for(int& k=next[v];k<static_cast<int>(graph[v].size());++k) {
+      Edge& edge=graph[v][k];
+      if(edge.capacity<=1e-10 || level[edge.to]!=level[v]+1) continue;
+      double sent=send(edge.to,target,std::min(amount,edge.capacity));
+      if(sent>1e-10) {
+        edge.capacity-=sent; graph[edge.to][edge.reverse].capacity+=sent;
+        return sent;
+      }
+    }
+    return 0;
+  }
+  double flow(int source,int target,double limit) {
+    double total=0;
+    while(total<limit-1e-10 && levels(source,target)) {
+      std::fill(next.begin(),next.end(),0);
+      while(total<limit-1e-10) {
+        double sent=send(source,target,limit-total);
+        if(sent<=1e-10) break;
+        total+=sent;
+      }
+    }
+    return total;
+  }
+  std::vector<int> reachable(int source) {
+    std::vector<int> mark(graph.size(),0), queue(1,source); mark[source]=1;
+    for(size_t k=0;k<queue.size();++k) for(const auto& edge:graph[queue[k]])
+      if(edge.capacity>1e-10 && !mark[edge.to]) { mark[edge.to]=1; queue.push_back(edge.to); }
+    return mark;
+  }
+};
+struct VertexCut { double capacity; std::vector<int> nodes; };
+VertexCut vertex_cut(const std::vector<double>& x,
+                     const std::vector<std::vector<int>>& adjacency,
+                     int root,int target,double limit) {
+  int n=x.size(); CutNetwork network(2*n);
+  for(int v=0;v<n;++v) {
+    network.add(2*v,2*v+1,std::max(0.0,std::min(1.0,x[v])));
+    for(int j:adjacency[v]) network.add(2*v+1,2*j,n+1.0);
+  }
+  // Source is root-out and sink target-in: neither terminal can be cut.
+  VertexCut cut{network.flow(2*root+1,2*target,limit),{}};
+  if(cut.capacity<limit-1e-7) {
+    auto reached=network.reachable(2*root+1);
+    for(int j=0;j<n;++j) if(reached[2*j] && !reached[2*j+1]) cut.nodes.push_back(j);
+  }
+  return cut;
+}
+
+// Diagnostic entry point exercises exactly the min-cut routine used by MIPNODE.
+// [[Rcpp::export]]
+List rooted_vertex_cut(NumericVector selection,IntegerMatrix edges,int root,int target) {
+  int n=selection.size();
+  if(root<1 || root>n || target<1 || target>n || root==target || edges.ncol()!=2)
+    stop("Invalid cut diagnostic input");
+  std::vector<double> x(selection.begin(),selection.end());
+  std::vector<std::vector<int>> adjacency(n);
+  for(double value:x) if(!std::isfinite(value) || value<0 || value>1) stop("Invalid fractional selection");
+  for(int k=0;k<edges.nrow();++k) {
+    if(edges(k,0)<1 || edges(k,0)>n || edges(k,1)<1 || edges(k,1)>n) stop("Invalid diagnostic edge");
+    int i=edges(k,0)-1,j=edges(k,1)-1;
+    if(i==j) stop("Diagnostic self edge");
+    adjacency[i].push_back(j); adjacency[j].push_back(i);
+  }
+  VertexCut cut=vertex_cut(x,adjacency,root-1,target-1,n+1.0);
+  IntegerVector nodes(cut.nodes.size());
+  for(size_t k=0;k<cut.nodes.size();++k) nodes[k]=cut.nodes[k]+1;
+  return List::create(_["capacity"]=cut.capacity,_["nodes"]=nodes);
+}
+
+int separate_fractional(MipsolRecorder& log,void* cbdata) {
+  ++log.node_calls;
+  int status=0,code=GRBcbget(cbdata,GRB_CB_MIPNODE,GRB_CB_MIPNODE_STATUS,&status);
+  if(code || status!=GRB_OPTIMAL) return code;
+  code=GRBcbget(cbdata,GRB_CB_MIPNODE,GRB_CB_MIPNODE_REL,log.candidate.data());
+  if(code) return code;
+  int n=log.columns.size(); std::vector<double> x(n); std::vector<int> order;
+  for(int j=0;j<n;++j) {
+    x[j]=log.candidate[log.columns[j]];
+    if(j!=log.root && x[j]>1e-6) order.push_back(j);
+  }
+  std::stable_sort(order.begin(),order.end(),[&](int a,int b){return x[a]>x[b];});
+  int added=0;
+  for(int target:order) {
+    ++log.mincut_calls;
+    VertexCut cut=vertex_cut(x,log.adjacency,log.root,target,x[target]);
+    if(cut.capacity>=x[target]-1e-6) continue;
+    double lhs=0; std::vector<int> index; std::vector<double> value;
+    for(int j:cut.nodes) { lhs+=x[j]; index.push_back(log.columns[j]); value.push_back(1); }
+    if(lhs>=x[target]-1e-6) continue;
+    index.push_back(log.columns[target]); value.push_back(-1);
+    code=GRBcbcut(cbdata,index.size(),index.data(),value.data(),GRB_GREATER_EQUAL,0);
+    if(code) return code;
+    ++log.fractional_cuts;
+    if(++added>=10) break; // Bound work per callback; MIPSOL remains mandatory.
+  }
+  return 0;
+}
 
 // For each selected component C not containing the locked-in root, add
 // sum{x_j: j in external vertex boundary(C)} >= x_v for a selected v in C.
@@ -66,9 +192,14 @@ int separate_connectivity(MipsolRecorder& log, void* cbdata, MipsolEvent& event)
 // Gurobi serializes callbacks for a synchronous GRBoptimize call.
 int __stdcall record_mipsol_callback(GRBmodel*, void* cbdata, int where,
                                     void* userdata) noexcept {
-  if (where != GRB_CB_MIPSOL) return 0;
   auto& log = *static_cast<MipsolRecorder*>(userdata);
   try {
+    if(where==GRB_CB_MIPNODE && log.fractional) {
+      int code=separate_fractional(log,cbdata);
+      if(code) log.error=code;
+      return code ? 1 : 0;
+    }
+    if(where!=GRB_CB_MIPSOL) return 0;
     ++log.seen;
     MipsolEvent event{};
     int code;
@@ -200,7 +331,9 @@ List solve_gurobi_rcpp(List input, List params, bool record_mipsol = false,
       recorder.adjacency[i].push_back(j); recorder.adjacency[j].push_back(i);
     }
     recorder.root=root; recorder.connectivity=true;
+    recorder.fractional=config.containsElementNamed("fractional") && as<bool>(config["fractional"]);
     checked(GRBsetintparam(GRBgetenv(rawmodel),"LazyConstraints",1),rawenv);
+    if(recorder.fractional) checked(GRBsetintparam(GRBgetenv(rawmodel),"PreCrush",1),rawenv);
   }
   if (use_callback) {
     recorder.objective.assign(obj.begin(),obj.end());
@@ -251,6 +384,9 @@ List solve_gurobi_rcpp(List input, List params, bool record_mipsol = false,
   if(recorder.connectivity) {
     out["connectivity_cuts"]=recorder.cuts;
     out["disconnected_candidates"]=recorder.rejected;
+    out["mipnode_calls"]=recorder.node_calls;
+    out["fractional_cuts"]=recorder.fractional_cuts;
+    out["mincut_calls"]=recorder.mincut_calls;
   }
   return out;
 }

@@ -77,12 +77,13 @@ build_prioritizr <- function(g) {
     prioritizr::add_gurobi_solver(gap=0,time_limit=60,threads=1,presolve=2,verbose=FALSE,control=params)
 }
 .prio <- new.env(); .prio$last <- NULL
-trace("gurobi",where=asNamespace("gurobi"),print=FALSE,
+trace_prioritizr <- function() trace("gurobi",where=asNamespace("gurobi"),print=FALSE,
   exit=quote({
     .capture_env <- get(".prio",envir=.GlobalEnv)
     .capture_env$last <- list(model=model,params=params,result=returnValue())
   }))
 run <- function() {
+  trace_prioritizr()
   on.exit(untrace("gurobi",where=asNamespace("gurobi")),add=TRUE)
   rows <- list(); maps <- list(); event_logs <- list()
   for(side in c(7L,11L,15L)) {
@@ -171,5 +172,7 @@ check_small_cases <- function() {
   writeLines("PASS: three 3x3 cost instances checked against all 512 subsets; disconnected graph; unlocked root rejected; enforcement without recording.",
     file.path(outdir,"edge-tests.txt"))
 }
-check_small_cases()
-run()
+if(!isTRUE(getOption("multiscape.connectivity.definitions_only"))) {
+  check_small_cases()
+  run()
+}

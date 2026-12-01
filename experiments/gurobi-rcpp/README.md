@@ -269,3 +269,78 @@ it adds 1,126 cuts and rejects 1,104 candidate events in that case. These result
 do not establish a lazy-constraint speed advantage. Fractional separation or
 stronger initial valid inequalities are possible next experiments. The earlier
 10-model MIPSOL recorder regression also passed with the extended native bridge.
+
+## Strengthening and fractional separation
+
+```sh
+Rscript experiments/gurobi-rcpp/strengthened-connectivity.R
+Rscript experiments/gurobi-rcpp/plot-strengthened.R
+```
+
+This six-way ablation reruns the same three grids using (1) basic lazy cuts,
+(2) initial strengthening plus lazy cuts, (3) fractional separation plus lazy
+cuts, (4) both enhancements plus lazy cuts, (5) flow and (6) prioritizr.
+The original benchmark helpers can now be sourced without executing their tests
+using `options(multiscape.connectivity.definitions_only = TRUE)`.
+
+Initial strengthening adds necessary inequalities, without changing the integer
+feasible set: every selected non-root vertex needs at least one selected neighbor;
+and a root-to-terminal path must cross each intermediate unweighted BFS distance
+layer. The layer inequality is conditional on terminal selection. These fixtures
+have known mandatory terminal cells, making this strengthening particularly
+effective. The implementation is for an undirected graph and a fixed selected root.
+
+`connectivity$fractional = TRUE` enables MIPNODE separation. It reads the node
+relaxation only when its status is optimal. A native Dinic max-flow/min-cut
+algorithm splits each vertex into an in/out pair, assigns its relaxed selection
+value as the split-arc capacity, and uses capacity `n+1` for adjacency arcs.
+Root-out is the source, target-in the sink, excluding the two endpoints from
+vertex separators. A minimum cut below the target's fractional value identifies
+the violated globally valid connectivity inequality
+`sum(x[j] for j in separator) >= x[target]`.
+The callback adds it through `GRBcbcut`. These inequalities are valid for every
+integer-feasible solution of the intended rooted-connected model, whose missing
+constraints are always enforced by MIPSOL lazy separation. MIPSOL enforcement
+is retained regardless of fractional separation, cut limits, or recording.
+
+At most 10 violated cuts are sent per MIPNODE call; targets are examined in
+decreasing relaxed selection order and violations must exceed 1e-6. Max flow
+stops early when it proves no violation for a target. `PreCrush = 1` is used by
+ALL six benchmark variants, and is also enforced by the native bridge whenever
+fractional separation is enabled. Counters expose node callbacks, min-cut calls
+and fractional cuts separately from lazy cuts.
+
+Correctness tests compare six fractional vectors with all 128 possible terminal-
+excluding vertex separators of a 3x3 grid. All initial strengthening rows and
+a generated fractional cut are checked against every connected root-containing
+selection among all 512 subsets. Three cost instances attain the exhaustive
+optimal objective in each enhanced variant; disconnected graphs remain
+infeasible. The original small connectivity and nine-model bridge tests also pass.
+
+Measured on 2026-12-02, using one warmup, five timed repetitions and rotated
+method order, the median Gurobi runtimes were:
+
+| Variant | 7x7 | 11x11 | 15x15 |
+|---|---:|---:|---:|
+| Basic lazy | 3 ms | 95 ms | 1,033 ms |
+| Initial strengthening + lazy | 1 ms | 2 ms | 3 ms |
+| MIPNODE + lazy | 3 ms | 17 ms | 542 ms |
+| Both enhancements + lazy | 1 ms | 2 ms | 2 ms |
+| Flow | 7 ms | 52 ms | 278 ms |
+| prioritizr 8.1.0 | 3 ms | 6 ms | 24 ms |
+
+Every timed solve returns the same exact optimum as the shortest-path oracle.
+On 15x15, basic lazy adds 1,126 cuts. Initial strengthening adds 235 rows and
+reduces lazy cuts to four. Fractional separation without initial strengthening
+adds 297 fractional cuts and 150 lazy cuts. With both enhancements, there are
+four lazy cuts and **zero MIPNODE calls/cuts** on these fixtures: the measured
+benefit comes from initial strengthening, not from combining fractional cuts
+with it. Differences of 1–3 ms are too small to rank the enhanced variants.
+These are structured two-terminal instances and do not establish superiority
+on general conservation models.
+
+`strengthened-results/` contains all repetitions, counters, medians, correctness
+record, map selections and the comparison plot. Solver time is compared directly;
+wall time retains the differing preparation scopes documented above.
+[Gurobi user-cut guidance](https://docs.gurobi.com/projects/optimizer/en/12.0/reference/c/callback.html)
+describes MIPNODE availability, valid-cut requirements and PreCrush.
