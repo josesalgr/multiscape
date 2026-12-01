@@ -154,11 +154,10 @@ run_suite <- function() {
       decisions=cbind(da,decision)),file.path(outdir,paste0(.parity$case,"-map.rds")))
   }
   saveRDS(.parity$decisions,file.path(outdir,"action-decisions.rds"))
-  writeLines(c(paste("multiscape:",packageVersion("multiscape")),
-    paste("Gurobi R:",packageVersion("gurobi")),capture.output(sessionInfo())),
+  writeLines(trimws(c(paste("multiscape:",packageVersion("multiscape")),
+    paste("Gurobi R:",packageVersion("gurobi")),capture.output(sessionInfo())),which="right"),
     file.path(outdir,"session.txt"))
   cat("PASS:",length(.parity$rows),"actual multiscape solver calls compared\n")
 }
 run_suite()
 source("experiments/gurobi-rcpp/validate-real-inputs.R")
-
