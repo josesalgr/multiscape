@@ -14,6 +14,7 @@ void checked(int code, GRBenv* env) {
 struct MipsolEvent {
   double seconds, objective, bound, nodes, recomputed;
   int solution_count;
+  int components = 0, cuts = 0;
 };
 struct MipsolRecorder {
   std::vector<MipsolEvent> events;
@@ -22,7 +23,44 @@ struct MipsolRecorder {
   int error = 0;
   int seen = 0;
   int dropped = 0;
+  bool connectivity = false;
+  int root = 0, cuts = 0, rejected = 0;
+  std::vector<int> columns;
+  std::vector<std::vector<int>> adjacency;
 };
+
+// For each selected component C not containing the locked-in root, add
+// sum{x_j: j in external vertex boundary(C)} >= x_v for a selected v in C.
+// Valid for every connected selection containing the root, even if v is dropped.
+int separate_connectivity(MipsolRecorder& log, void* cbdata, MipsolEvent& event) {
+  int n=log.columns.size();
+  std::vector<int> label(n,-1), queue;
+  std::vector<std::vector<int>> components;
+  for (int v=0;v<n;++v) {
+    if (label[v]>=0 || log.candidate[log.columns[v]]<=0.5) continue;
+    int id=components.size(); queue.clear(); queue.push_back(v); label[v]=id;
+    for (size_t k=0;k<queue.size();++k) for (int j:log.adjacency[queue[k]])
+      if(label[j]<0 && log.candidate[log.columns[j]]>0.5) {
+        label[j]=id; queue.push_back(j);
+      }
+    components.push_back(queue);
+  }
+  event.components=components.size();
+  for (size_t k=0;k<components.size();++k) {
+    if(label[log.root]==static_cast<int>(k)) continue;
+    std::vector<int> index, marked(n,0); std::vector<double> value;
+    for (int v:components[k]) for (int j:log.adjacency[v])
+      if(label[j]!=static_cast<int>(k) && !marked[j]) {
+        marked[j]=1; index.push_back(log.columns[j]); value.push_back(1);
+      }
+    index.push_back(log.columns[components[k][0]]); value.push_back(-1);
+    int code=GRBcblazy(cbdata,index.size(),index.data(),value.data(),GRB_GREATER_EQUAL,0);
+    if(code) return code;
+    ++event.cuts; ++log.cuts;
+  }
+  if(event.cuts) ++log.rejected;
+  return 0;
+}
 
 // Only native C++ and Gurobi calls here: no R allocation, printing or R callback.
 // Gurobi serializes callbacks for a synchronous GRBoptimize call.
@@ -32,7 +70,6 @@ int __stdcall record_mipsol_callback(GRBmodel*, void* cbdata, int where,
   auto& log = *static_cast<MipsolRecorder*>(userdata);
   try {
     ++log.seen;
-    if (log.events.size() >= 10000) { ++log.dropped; return 0; }
     MipsolEvent event{};
     int code;
     if ((code=GRBcbget(cbdata,where,GRB_CB_RUNTIME,&event.seconds)) ||
@@ -46,6 +83,11 @@ int __stdcall record_mipsol_callback(GRBmodel*, void* cbdata, int where,
     event.recomputed=log.constant;
     for (size_t j=0;j<log.candidate.size();++j)
       event.recomputed+=log.objective[j]*log.candidate[j];
+    if(log.connectivity && (code=separate_connectivity(log,cbdata,event))) {
+      log.error=code; return 1;
+    }
+    // Truncating the recorder must never skip feasibility enforcement.
+    if (log.events.size() >= 10000) { ++log.dropped; return 0; }
     log.events.push_back(event);
     return 0;
   } catch (...) {
@@ -55,7 +97,8 @@ int __stdcall record_mipsol_callback(GRBmodel*, void* cbdata, int where,
 
 // Experimental linear models only; all vectors must be supplied explicitly.
 // [[Rcpp::export]]
-List solve_gurobi_rcpp(List input, List params, bool record_mipsol = false) {
+List solve_gurobi_rcpp(List input, List params, bool record_mipsol = false,
+                      Nullable<List> connectivity = R_NilValue) {
   CharacterVector fields = input.names();
   for (auto f : fields) {
     std::string key = as<std::string>(f);
@@ -130,7 +173,36 @@ List solve_gurobi_rcpp(List input, List params, bool record_mipsol = false) {
   }
   // Userdata remains alive throughout optimization and callback detachment.
   MipsolRecorder recorder;
-  if (record_mipsol) {
+  bool use_callback=record_mipsol || connectivity.isNotNull();
+  if (connectivity.isNotNull()) {
+    List config(connectivity.get());
+    IntegerVector columns=as<IntegerVector>(config["columns"]);
+    IntegerMatrix edges=as<IntegerMatrix>(config["edges"]);
+    int root_id=as<int>(config["root"]);
+    if(root_id==NA_INTEGER) stop("Invalid connectivity root");
+    int vertices=columns.size(), root=root_id-1;
+    if(vertices<1 || root<0 || root>=vertices || edges.ncol()!=2)
+      stop("Invalid connectivity dimensions or root");
+    recorder.columns.resize(vertices); recorder.adjacency.resize(vertices);
+    std::vector<int> seen(n,0);
+    for(int v=0;v<vertices;++v) {
+      if(columns[v]==NA_INTEGER) stop("Invalid connectivity column");
+      int col=columns[v]-1;
+      if(col<0 || col>=n || seen[col] || vtype[col]!='B') stop("Connectivity columns must be distinct binary variables");
+      seen[col]=1; recorder.columns[v]=col;
+    }
+    int rootcol=recorder.columns[root];
+    if(lb[rootcol]!=1 || ub[rootcol]!=1) stop("Connectivity root must be fixed to one");
+    for(int k=0;k<edges.nrow();++k) {
+      if(edges(k,0)==NA_INTEGER || edges(k,1)==NA_INTEGER) stop("Invalid connectivity edge");
+      int i=edges(k,0)-1,j=edges(k,1)-1;
+      if(i<0 || i>=vertices || j<0 || j>=vertices || i==j) stop("Invalid connectivity edge");
+      recorder.adjacency[i].push_back(j); recorder.adjacency[j].push_back(i);
+    }
+    recorder.root=root; recorder.connectivity=true;
+    checked(GRBsetintparam(GRBgetenv(rawmodel),"LazyConstraints",1),rawenv);
+  }
+  if (use_callback) {
     recorder.objective.assign(obj.begin(),obj.end());
     recorder.candidate.resize(n);
     recorder.constant=input.containsElementNamed("objcon") ? as<double>(input["objcon"]) : 0;
@@ -138,7 +210,7 @@ List solve_gurobi_rcpp(List input, List params, bool record_mipsol = false) {
     checked(GRBsetcallbackfunc(rawmodel,record_mipsol_callback,&recorder),rawenv);
   }
   err=GRBoptimize(rawmodel);
-  if (record_mipsol) {
+  if (use_callback) {
     // Detach while userdata still exists, including on an optimizer error.
     int detach=GRBsetcallbackfunc(rawmodel,nullptr,nullptr);
     if (recorder.error==-1) stop("Native MIPSOL recorder failed");
@@ -163,17 +235,22 @@ List solve_gurobi_rcpp(List input, List params, bool record_mipsol = false) {
   if (record_mipsol) {
     int size=recorder.events.size();
     NumericVector seconds(size), objective(size), bound(size), nodes(size), recomputed(size);
-    IntegerVector solutions(size);
+    IntegerVector solutions(size),components(size),cuts(size);
     for (int k=0;k<size;++k) {
       const auto& e=recorder.events[k];
       seconds[k]=e.seconds; objective[k]=e.objective; bound[k]=e.bound;
       nodes[k]=e.nodes; recomputed[k]=e.recomputed; solutions[k]=e.solution_count;
+      components[k]=e.components; cuts[k]=e.cuts;
     }
     out["mipsol_events"]=DataFrame::create(_["seconds"]=seconds,_["objective"]=objective,
       _["bound"]=bound,_["nodes"]=nodes,_["solution_count"]=solutions,
-      _["objective_from_x"]=recomputed);
+      _["objective_from_x"]=recomputed,_["components"]=components,_["lazy_cuts"]=cuts);
     out["mipsol_seen"]=recorder.seen;
     out["mipsol_dropped"]=recorder.dropped;
+  }
+  if(recorder.connectivity) {
+    out["connectivity_cuts"]=recorder.cuts;
+    out["disconnected_candidates"]=recorder.rejected;
   }
   return out;
 }

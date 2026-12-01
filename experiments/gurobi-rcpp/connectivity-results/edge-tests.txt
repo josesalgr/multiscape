@@ -1,0 +1,1 @@
+PASS: three 3x3 cost instances checked against all 512 subsets; disconnected graph; unlocked root rejected; enforcement without recording.

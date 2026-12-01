@@ -182,3 +182,90 @@ Runtimes are single-run diagnostics, not a callback overhead benchmark.
 API references:
 [callback registration and queries](https://docs.gurobi.com/projects/optimizer/en/12.0/reference/c/logging.html),
 [callback event codes](https://docs.gurobi.com/projects/optimizer/en/12.0/reference/numericcodes/callbacks.html).
+
+## Strict connectivity: lazy constraints versus flow and prioritizr
+
+```sh
+Rscript experiments/gurobi-rcpp/connectivity-tests.R
+Rscript experiments/gurobi-rcpp/plot-connectivity.R
+```
+
+Requires prioritizr and igraph. The measured prioritizr version is **8.1.0**
+(Windows binary available for this R 4.4 installation), with Gurobi 12.0.2.
+It uses `add_contiguity_constraints(data = adjacency)` with explicit rook
+adjacency, binary decisions, identical absolute targets and a locked-in root.
+`solve(force = TRUE)` bypasses prioritizr's ecological presolve warning about
+cells without features: those cells are deliberately valid corridors here.
+This does not relax the optimization constraints.
+
+The 7x7, 11x11 and 15x15 structured fixtures have one feature at each of two
+mandatory terminal cells and strictly positive unit costs. The baseline is
+built through multiscape's public API (one reserve action, zero action effect,
+minimum PU cost). Connectivity applies to the compiler's PU selection columns.
+Without connectivity, the two feature cells alone cost 2 and form two components.
+
+The native callback receives `connectivity = list(columns, edges, root)`:
+columns are one-based model indices, edges are pairs of one-based graph vertex
+indices, and root is a one-based vertex index. Columns must be distinct binary
+variables and the root's model bounds must both be one. On each MIPSOL event,
+the callback computes selected components by BFS. For every component C not
+containing the root it chooses v in C and adds
+`sum(x[j] for j in external_vertex_boundary(C)) >= x[v]` using `GRBcblazy`.
+This is valid for any connected selection containing the fixed root: selecting
+v requires a selected path to the root, crossing that boundary. The cut also
+allows dropping v; it does not force the entire component to remain selected.
+`LazyConstraints = 1` is set on the model environment. Previously added cuts
+can be submitted again when violated. Recording limits never disable enforcement.
+No fractional-node separation or buffers are included.
+
+The independent single-commodity flow formulation augments the **same compiled
+multiscape base model**, with continuous flow on both directions of each edge.
+Each selected non-root PU consumes one unit, the root supplies their sum, and
+each arc has both endpoint capacities `(n-1)*x`. The flow model uses the same
+native bridge without a callback. Prioritizr builds its own equivalent test
+problem and uses its official Gurobi R adapter. The test captures its actual
+solver call to verify common parameter values, status, runtime and model size.
+
+All three connected formulations must attain the independently calculated
+weighted shortest-path optimum and pass a graph-components check; the two
+terminal features and cost are independently verified. Positive costs and only
+two mandatory terminals make shortest path an exact oracle for these fixtures.
+Three extra 3x3 cost instances are checked against **all 512 subsets**, including
+callback enforcement with recording disabled. Tests also cover an intrinsically
+disconnected graph (both lazy and flow must be infeasible) and rejection of an
+unfixed root.
+
+Performance protocol: one discarded warmup and five timed solves per method
+and grid, same Gurobi, one thread, seed 1, presolve 2, zero relative/absolute gap,
+same feasibility/integrality tolerances. `solver_seconds` is Gurobi's Runtime;
+`wall_seconds` has different preparation scope: the native methods receive a
+precompiled multiscape matrix, whereas prioritizr includes its problem setup
+and compilation. Wall time therefore does not establish an end-to-end package
+speedup. Results are three structured instances, not a general benchmark, and
+millisecond differences should be interpreted cautiously.
+
+`connectivity-results/` contains all repetitions, medians, initial model sizes,
+lazy cut counts, candidate rejections, the 7x7 event trace, maps and timing plots.
+This is an experimental rooted-connectivity implementation, inspired by
+connectivity separation, not a reproduction of the complete Alvarez-Miranda
+et al. algorithm or an integration into the public multiscape solver interface.
+
+Prioritizr references:
+[hard contiguity](https://prioritizr.net/reference/add_contiguity_constraints.html),
+[source for the tested version](https://github.com/prioritizr/prioritizr/blob/v8.1.0/src/rcpp_apply_contiguity_constraints.cpp).
+
+Measured on 2026-12-02 (dedicated sequential benchmark after regression checks):
+
+| Grid | Connected optimum (all three) | Lazy median | Flow median | prioritizr median |
+|---|---:|---:|---:|---:|
+| 7x7 | 5.612 | 4 ms | 7 ms | 3 ms |
+| 11x11 | 10.442 | 98 ms | 53 ms | 5 ms |
+| 15x15 | 15.288 | 841 ms | 222 ms | 19 ms |
+
+All three obtain the same connected selection in the mapped 7x7 case. The lazy
+model starts with fewer variables (452 versus flow's 1,292 and prioritizr's 645
+on 15x15) but this basic integer-only separator is slower as the grid grows:
+it adds 1,126 cuts and rejects 1,104 candidate events in that case. These results
+do not establish a lazy-constraint speed advantage. Fractional separation or
+stronger initial valid inequalities are possible next experiments. The earlier
+10-model MIPSOL recorder regression also passed with the extended native bridge.
