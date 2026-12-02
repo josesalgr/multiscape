@@ -1,0 +1,16 @@
+{
+ "date":"2026-12-02",
+ "purpose":"Common exact engine, starts and transfer, root-only fractional cuts with heuristic, geographically held-out validation",
+ "data":"packaged adapted Meseta; four mutually exclusive actions; 30 locally available species per region; original costs and binary CARBON",
+ "cases":"four regions, each nested 500 and 1500 PU crops; regions geographically disjoint; validation excludes all 3000 PUs of previous scaling study",
+ "targets":"min(40% BAU in crop, 80% BAU in common connected half-crop seed); budget 105% seed cost",
+ "epsilon":"seed carbon, ceiling(90% seed carbon), zero, descending; sampled feasible range only",
+ "development":"2 regions x 2 sizes x 3 backends x heuristic on/off x 2 seeds x 3 epsilon x 30s = 144 solves",
+ "transfer_ablation":"2 development regions at 1500 PU x flow/root with heuristic but no transfer x 2 seeds x 3 epsilon x 30s = 24 solves; matched transfer controls in development",
+ "selection":"Choose heuristic on/off separately per backend using development only: mean within-case/seed/epsilon cost rank across six policies; tie prefer heuristic off. Select one backend by same rank, ties flow/lazy/root order. Freeze before any validation solve. Not a learned size-based selector.",
+ "validation":"2 reserved regions x 2 sizes x 3 frozen backend policies x 2 seeds x 3 epsilon x budgets 15/60s = 144 solves",
+ "correctness":"6-PU enumerated oracle; 3 backends x heuristic on/off x transfer on/off x 7 epsilon = 84 solves; immutable common base and invalid seed rejection",
+ "timing":"single native Gurobi14 thread; rotated methods; heuristic up to 2s deducted from call budget; compilation and formulation setup recorded separately; report setup-amortized sweep times too; nominal TimeLimit, retain all overruns",
+ "independence":"Reserve results cannot change policy choices. Two solver seeds are repeated searches, not independent landscapes. No general superiority over prioritizr inferred from this experiment.",
+ "planned_comparative_solves":312
+}

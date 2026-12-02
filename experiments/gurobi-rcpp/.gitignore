@@ -1,4 +1,6 @@
 Makevars.local
+connectivity-validation-results/*.local.rds
+connectivity-validation-results/runs/
 *.local.log
 *.local.csv
 multiobjective/*.local.rds
