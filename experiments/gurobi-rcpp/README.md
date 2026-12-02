@@ -344,3 +344,90 @@ record, map selections and the comparison plot. Solver time is compared directly
 wall time retains the differing preparation scopes documented above.
 [Gurobi user-cut guidance](https://docs.gurobi.com/projects/optimizer/en/12.0/reference/c/callback.html)
 describes MIPNODE availability, valid-cut requirements and PreCrush.
+
+## Larger grids with multiple terminals
+
+```sh
+Rscript experiments/gurobi-rcpp/multiterminal-connectivity.R
+Rscript experiments/gurobi-rcpp/plot-multiterminal.R
+```
+
+This experiment uses 20x20 / 4-terminal, 30x30 / 6-terminal and 40x40 / 8-terminal
+instances. Costs are reproducible nonuniform random values in [1,5], with no
+artificial cheap corridor. Every terminal has its own feature and absolute target
+one; all terminals are also locked in. The native root is the first terminal.
+Initial strengthening now includes conditional distance-layer inequalities for
+each terminal. The unchanged single-commodity flow formulation consumes one
+unit at every selected non-root vertex, so it already supports any number of
+required terminals. The native bridge additionally exposes solution count,
+objective bound, node count and relative MIP gap.
+
+The variants are strengthened lazy, strengthened lazy plus MIPNODE, flow and
+prioritizr 8.1.0 hard contiguity. All use one thread, seed 1, PreCrush=1, zero
+target gap and a 10-second limit. Each receives the same connected initial PU
+selection per instance: the cheaper of two unions of monotone orthogonal paths
+from the highest-ID terminal to the others. Anchoring this start at the highest
+ID makes it compatible with prioritizr 8.1.0's oriented auxiliary connections;
+this does not change the required root in the native formulations. One warmup
+is discarded and three timed repeats use rotating method order. Preparation
+scopes still differ, so solver runtime is the primary time metric. Every returned
+selection is independently checked for terminal inclusion, integrality, a single
+connected component and objective recomputation. Checkpoints retain every run.
+
+### Important comparator limitation found by the experiment
+
+A separate three-terminal 3x3 correctness instance has true connected optimum
+6, established by exhaustive enumeration of all 512 subsets. Strengthened lazy,
+strengthened lazy plus MIPNODE and flow all attain 6. Prioritizr 8.1.0's
+`add_contiguity_constraints()` instead returns a proven optimum of 106 for its
+compiled formulation. Fixing its PU decisions to the connected cost-6 optimum
+makes its model infeasible. Removing just its contiguity constraints makes that
+same fixed selection feasible at cost 6. PU column ordering is explicitly checked
+against the returned solution. Thus this is a demonstrated difference in feasible
+sets, not merely different optimal solutions or a timing fluctuation.
+
+The source for that version orients auxiliary connections using the lower
+triangle of the adjacency matrix and restricts their incoming counts. The
+observed exclusion is consistent with that ordering-dependent restriction.
+The result is specific to the tested version and should not be read as a claim
+about every version of prioritizr.
+
+Consequently, prioritizr's runtime, own-model optimality gap and objective bound
+are NOT interchangeable with those of the full connected problem. Its solutions
+are still checked for connectivity and can supply valid feasible upper bounds.
+The common lower bound in the plots is pooled ONLY from the three unrestricted
+rooted-connected formulations. The best feasible upper bound may use any of the
+four methods. Runs hitting the time limit are reported with bounds and gaps;
+they are never labeled as proven optima of the full problem.
+
+`multiterminal-results/` contains the small counterexample and its fixed-selection
+audit, all large-grid repetitions, solution maps, summaries and common bounds.
+The larger problems are node-weighted multi-terminal connected-subgraph problems;
+the two-terminal shortest-path oracle used previously no longer establishes their
+optimum.
+
+Measured on 2026-12-02: all **48 runs** (12 warmup + 36 timed) hit the 10-second
+limit, with no proved optima. Median own-model gaps for the three full
+rooted-connected formulations were:
+
+| Grid / terminals | Strengthened lazy | Strengthened + MIPNODE | Flow |
+|---|---:|---:|---:|
+| 20x20 / 4 | 45.4% | 42.6% | 51.0% |
+| 30x30 / 6 | 55.9% | 54.3% | 69.1% |
+| 40x40 / 8 | 57.4% | 58.3% | 86.2% |
+
+The two lazy variants retained their initial feasible plans within this budget.
+Flow found cheaper plans, but had weaker bounds. Median plan costs for
+strengthened lazy / strengthened+MIPNODE / flow / prioritizr respectively were
+149.745 / 149.745 / 146.183 / 149.045 on 20x20;
+266.069 / 266.069 / 257.836 / 260.857 on 30x30; and
+372.552 / 372.552 / 362.334 / 372.552 on 40x40.
+Prioritizr's own-model gaps (8.4%, 19.7%, 30.7%) are intentionally excluded
+from the comparable-gap table because of the demonstrated feasible-set mismatch.
+Its runs also reached the time limit.
+
+The best pooled valid lower bounds and feasible costs leave certified full-
+problem gaps of about 41.0%, 52.9% and 56.2%, respectively. Thus the previous
+millisecond behavior on structured two-terminal grids does not carry over to
+these random-cost multi-terminal instances. This limited-budget experiment
+does not establish which formulation reaches a proven optimum fastest.

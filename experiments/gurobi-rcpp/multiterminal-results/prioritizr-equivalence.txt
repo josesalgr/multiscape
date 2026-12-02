@@ -1,0 +1,4 @@
+Exhaustive optimum: 6
+prioritizr optimum: 106
+Status of prioritizr model with true optimal PU selection fixed: INFEASIBLE
+Same selection without prioritizr contiguity constraints: OPTIMAL

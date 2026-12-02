@@ -359,6 +359,12 @@ List solve_gurobi_rcpp(List input, List params, bool record_mipsol = false,
   double runtime=0;
   checked(GRBgetdblattr(rawmodel,"Runtime",&runtime),rawenv);
   out["runtime"]=runtime;
+  out["solution_count"]=count;
+  double bound=NA_REAL,nodes=NA_REAL,gap=NA_REAL;
+  if(GRBgetdblattr(rawmodel,"ObjBound",&bound)!=0) bound=NA_REAL;
+  if(GRBgetdblattr(rawmodel,"NodeCount",&nodes)!=0) nodes=NA_REAL;
+  if(count>0 && GRBgetdblattr(rawmodel,"MIPGap",&gap)!=0) gap=NA_REAL;
+  out["objbound"]=bound; out["nodecount"]=nodes; out["mipgap"]=gap;
   if (count>0) {
     NumericVector x(n); double value=0;
     checked(GRBgetdblattrarray(rawmodel,"X",0,n,x.begin()),rawenv);

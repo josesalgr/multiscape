@@ -1,0 +1,4 @@
+PASS: 48 completed solves (12 warmup + 36 timed); all 12 method/instance groups have three timed repeats.
+All timed runs have finite feasible objectives no worse than their common starting solution and consistent own-model bounds.
+Every returned PU vector was checked in the solver harness for integrality, mandatory terminals, connectivity and cost.
+The shared full-problem lower bound excludes prioritizr; no pooled lower bound exceeds the best feasible cost.

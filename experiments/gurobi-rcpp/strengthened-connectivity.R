@@ -22,11 +22,13 @@ strengthen <- function(base,g) {
   graph <- igraph::graph_from_adjacency_matrix(g$adjacency,mode="undirected")
   distance <- as.numeric(igraph::distances(graph,v=g$root))
   # Every root-terminal path crosses every intermediate BFS distance layer.
-  d <- distance[g$terminal]
-  if(!is.finite(d)) append_row(g$terminal,1)
-  else if(d>1) for(k in seq_len(d-1)) {
-    layer <- which(distance==k)
-    append_row(c(g$terminal,layer),c(1,rep(-1,length(layer))))
+  for(terminal in setdiff(g$terminals %||% g$terminal,g$root)) {
+    d <- distance[terminal]
+    if(!is.finite(d)) append_row(terminal,1)
+    else if(d>1) for(k in seq_len(d-1)) {
+      layer <- which(distance==k)
+      append_row(c(terminal,layer),c(1,rep(-1,length(layer))))
+    }
   }
   extra <- sparseMatrix(i=ii,j=jj,x=xx,dims=c(row,length(m$obj)))
   m$A <- rbind(m$A,extra); m$rhs <- c(m$rhs,rep(0,row))
