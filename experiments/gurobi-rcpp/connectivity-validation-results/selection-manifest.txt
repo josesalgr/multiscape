@@ -1,0 +1,3 @@
+frozen_at 2026-12-02 16:01:10 UTC
+comparative_calls_completed 168
+no validation results read to select policy

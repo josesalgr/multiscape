@@ -1,0 +1,7 @@
+"policy","backend","heuristic","rank"
+"flow_plain","flow",FALSE,1.47916666666667
+"lazy_plain","lazy",FALSE,4.47916666666667
+"root_plain","root",FALSE,4.5625
+"flow_heur","flow",TRUE,1.52083333333333
+"lazy_heur","lazy",TRUE,4.33333333333333
+"root_heur","root",TRUE,4.625

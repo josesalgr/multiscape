@@ -1,0 +1,19 @@
+{
+  "R": "R version 4.4.1 (2024-06-14 ucrt)",
+  "multiscape": "1.4.4",
+  "native_Gurobi": "14.0.0",
+  "Matrix": "1.7.0",
+  "igraph": "2.3.0",
+  "Rcpp": "1.1.1",
+  "sf": "1.1.0",
+  "spatial_libraries": {
+    "GEOS": "3.13.0",
+    "GDAL": "3.10.1",
+    "proj.4": "9.5.1",
+    "GDAL_with_GEOS": "true",
+    "USE_PROJ_H": "true",
+    "PROJ": "9.5.1"
+  },
+  "threads": 1,
+  "protocol_commit": "0c00f72"
+}
