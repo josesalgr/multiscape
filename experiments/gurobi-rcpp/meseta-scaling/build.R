@@ -1,0 +1,22 @@
+source("experiments/gurobi-rcpp/meseta-scaling/functions.R")
+ctx<-context();saveRDS(ctx,file.path(sc_out,"context.local.rds"))
+design<-expand.grid(n=c(100L,500L,1500L),k=c(2L,10L,30L))
+design<-rbind(design,data.frame(n=3000L,k=60L));design<-design[order(design$n,design$k),]
+write.csv(design,file.path(sc_out,"design.csv"),row.names=FALSE)
+rows<-list()
+for(i in seq_len(nrow(design))) {
+ z<-build_case(ctx,design$n[i],design$k[i]);fm<-add_flow(z$b,z$g)
+ fs<-flow_start(z,z$seed);stopifnot(row_violation(fm,fs)<1e-6)
+ h<-improve_start(z,z$seed,0,.2,1);stopifnot(h$cost<=evaluate(z,z$seed)$cost+1e-6)
+ saveRDS(z,file.path(sc_out,paste0(z$id,".local.rds")))
+ rows[[i]]<-data.frame(case=z$id,n=z$n,species=z$k,root=ctx$root,budget=z$budget,seed_cost=evaluate(z,z$seed)$cost,
+  seed_carbon=evaluate(z,z$seed)$carbon,variables=length(z$b$model$obj),flow_variables=length(fm$obj),
+  constraints=nrow(z$b$model$A),compile_seconds=z$compile_seconds,
+  capped_targets=sum(z$targets<.4*z$bau_total-1e-8))
+ write.csv(do.call(rbind,rows),file.path(sc_out,"cases.csv"),row.names=FALSE)
+ write.csv(data.frame(pu=z$chosen,root=z$chosen==ctx$root),file.path(sc_out,paste0(z$id,"-units.csv")),row.names=FALSE)
+ write.csv(data.frame(feature=z$species_ids,name=z$features$name[seq_len(z$k)],target=z$targets,
+  BAU_crop=z$bau_total,BAU_seed=z$seed_total),file.path(sc_out,paste0(z$id,"-targets.csv")),row.names=FALSE)
+ cat("BUILT",z$id,"budget",z$budget,"seed",evaluate(z,z$seed)$cost,"carbon",evaluate(z,z$seed)$carbon,"\n");flush.console()
+}
+cat("BUILD_OK\n")

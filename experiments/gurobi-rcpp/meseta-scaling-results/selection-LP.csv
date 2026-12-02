@@ -1,0 +1,7 @@
+"case","formulation","LP_objective","runtime","status","scope"
+"n500_s30","original",417.9075,0.0420000553131104,"OPTIMAL","business matrix relaxed before MIP presolve; excludes connectivity"
+"n500_s30","identity",428.9,0.0169999599456787,"OPTIMAL","business matrix relaxed before MIP presolve; excludes connectivity"
+"n1500_s30","original",1239.31125,0.0860002040863037,"OPTIMAL","business matrix relaxed before MIP presolve; excludes connectivity"
+"n1500_s30","identity",1270.08,0.057999849319458,"OPTIMAL","business matrix relaxed before MIP presolve; excludes connectivity"
+"n3000_s60","original",2547.48352551406,0.514999866485596,"OPTIMAL","business matrix relaxed before MIP presolve; excludes connectivity"
+"n3000_s60","identity",2606.88909090909,0.257999897003174,"OPTIMAL","business matrix relaxed before MIP presolve; excludes connectivity"

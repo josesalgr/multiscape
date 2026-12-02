@@ -1,0 +1,10 @@
+Gurobi 14.0.0
+multiscape 1.4.4
+runs 423
+main 270 calls; no_transfer 54; root_only 18; adaptive matched controls up to 81
+common validated BAU seed for every method, including no_transfer
+30 seconds nominal per epsilon, inclusive of start preparation and heuristic
+fractional cuts: 32 targets, reusable network; root_only is separate ablation
+Gurobi heuristics remain enabled; external heuristic preserves all species targets
+sampled epsilon range is bounded by the common seed carbon, not the global maximum
+complete Pareto frontier and universal scalability are not claimed

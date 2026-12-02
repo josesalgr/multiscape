@@ -1,0 +1,3 @@
+6 additional calls: 120 seconds, epsilon 0, seed 1, two largest cases
+Starts match each method's 30-second main sweep; no additional heuristic
+total_runs 429

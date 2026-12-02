@@ -6,6 +6,11 @@ multiobjective-results/*.local.rds
 multiobjective-results/qa/
 prioritizr-results/*.local.rds
 prioritizr-comparison/*.local.rds
+meseta-scaling-results/*.local.rds
+meseta-scaling-results/runs/
+meseta-scaling-results/timing-recheck-runs/
+meseta-scaling-results/diverse-runs/
+meseta-scaling-results/reinforced-runs/
 real-results/captures/
 real-results/*-map.rds
 real-results/action-decisions.rds
