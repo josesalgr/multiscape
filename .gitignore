@@ -28,3 +28,4 @@ data-raw/rwanda/rwanda-reserve-results.rds
 data-raw/rwanda/gurobi-full.log
 \.Rhistory$
 \.git$
+/tmp/pdfs/

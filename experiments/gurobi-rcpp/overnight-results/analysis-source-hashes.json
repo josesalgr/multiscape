@@ -1,0 +1,22 @@
+[
+  {
+    "Algorithm": "SHA256",
+    "Hash": "104DA5013D7CD608B2AD5E475053D031FCE1E44364A2D9772602A0ED62730F64",
+    "Path": "experiments/gurobi-rcpp/steiner-oracle.cpp"
+  },
+  {
+    "Algorithm": "SHA256",
+    "Hash": "8A8EE46743E1222129D43EDFFE6B5EB95D6C3B2EA051DFB004BA6D370C253610",
+    "Path": "experiments/gurobi-rcpp/overnight-oracle.R"
+  },
+  {
+    "Algorithm": "SHA256",
+    "Hash": "64ABA51FCF9B50DEE94C095C8CCC7BBBD4A34754800184C4DD525305071F3B75",
+    "Path": "experiments/gurobi-rcpp/overnight-analyze.R"
+  },
+  {
+    "Algorithm": "SHA256",
+    "Hash": "84772360B2225C3585F7C69BF87B4DB0D3F838DFC62B1814AB4A17B04F827282",
+    "Path": "experiments/gurobi-rcpp/overnight-report.py"
+  }
+]

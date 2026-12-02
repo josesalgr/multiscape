@@ -1,0 +1,162 @@
+{
+  "completed_runs": 193,
+  "pilot_runs": 18,
+  "native_checks": 586,
+  "extra_native_checks": 90,
+  "fixed_runs": 6,
+  "oracle_checks": 30,
+  "oracle_seconds": 0.1511,
+  "prior_summary": {
+    "prioritizr_8.1.0": {
+      "tested": 30,
+      "correct": 4,
+      "infeasible": 23,
+      "wrong_finite": 3
+    },
+    "prioritizr_9.0.1.1": {
+      "tested": 30,
+      "correct": 4,
+      "infeasible": 23,
+      "wrong_finite": 3
+    }
+  },
+  "invalid_certificates": 2,
+  "optimal": 15,
+  "within_1_percent": 15,
+  "within_5_percent": 15,
+  "solver_hours": 5.7878,
+  "wall_hours": 5.8096,
+  "heuristic_median_seconds": 0.2,
+  "heuristic_grid_reduction": 14.2182,
+  "certificates": [
+    {
+      "case": "bottle20",
+      "best_cost": 131.809,
+      "best_bound": 114.0581,
+      "certified_gap": 0.1347,
+      "exact_optimum": 131.809,
+      "true_excess_percent": 0
+    },
+    {
+      "case": "g20a",
+      "best_cost": 131.212,
+      "best_bound": 98.4286,
+      "certified_gap": 0.2499,
+      "exact_optimum": 131.212,
+      "true_excess_percent": 0
+    },
+    {
+      "case": "g20b",
+      "best_cost": 134.677,
+      "best_bound": 100.7304,
+      "certified_gap": 0.2521,
+      "exact_optimum": 134.67,
+      "true_excess_percent": 0.0052
+    },
+    {
+      "case": "g30a",
+      "best_cost": 204.195,
+      "best_bound": 146.439,
+      "certified_gap": 0.2828,
+      "exact_optimum": 203.083,
+      "true_excess_percent": 0.5476
+    },
+    {
+      "case": "g30b",
+      "best_cost": 222.223,
+      "best_bound": 160.1802,
+      "certified_gap": 0.2792,
+      "exact_optimum": 220.156,
+      "true_excess_percent": 0.9389
+    },
+    {
+      "case": "g40a",
+      "best_cost": 322.538,
+      "best_bound": 208.4899,
+      "certified_gap": 0.3536,
+      "exact_optimum": 322.225,
+      "true_excess_percent": 0.0971
+    },
+    {
+      "case": "g40b",
+      "best_cost": 340.848,
+      "best_bound": 218.6583,
+      "certified_gap": 0.3585,
+      "exact_optimum": 337.572,
+      "true_excess_percent": 0.9705
+    },
+    {
+      "case": "holes20",
+      "best_cost": 141.417,
+      "best_bound": 108.4451,
+      "certified_gap": 0.2332,
+      "exact_optimum": 141.417,
+      "true_excess_percent": 0
+    },
+    {
+      "case": "tree20",
+      "best_cost": 240.513,
+      "best_bound": 240.513,
+      "certified_gap": 0,
+      "exact_optimum": 240.513,
+      "true_excess_percent": 0
+    }
+  ],
+  "phases": [
+    {
+      "phase": "extended",
+      "status": "INVALID_CERTIFICATE",
+      "id": 1
+    },
+    {
+      "phase": "long",
+      "status": "INVALID_CERTIFICATE",
+      "id": 1
+    },
+    {
+      "phase": "fixed",
+      "status": "NODE_LIMIT",
+      "id": 6
+    },
+    {
+      "phase": "extra",
+      "status": "OPTIMAL",
+      "id": 6
+    },
+    {
+      "phase": "pilot",
+      "status": "OPTIMAL",
+      "id": 6
+    },
+    {
+      "phase": "screen",
+      "status": "OPTIMAL",
+      "id": 9
+    },
+    {
+      "phase": "extended",
+      "status": "TIME_LIMIT",
+      "id": 5
+    },
+    {
+      "phase": "extra",
+      "status": "TIME_LIMIT",
+      "id": 48
+    },
+    {
+      "phase": "long",
+      "status": "TIME_LIMIT",
+      "id": 24
+    },
+    {
+      "phase": "pilot",
+      "status": "TIME_LIMIT",
+      "id": 12
+    },
+    {
+      "phase": "screen",
+      "status": "TIME_LIMIT",
+      "id": 99
+    }
+  ]
+}

@@ -3,3 +3,15 @@ Makevars.local
 real-results/captures/
 real-results/*-map.rds
 real-results/action-decisions.rds
+overnight-results/runs/
+overnight-results/*-input.rds
+overnight-results/*-sweep-*.rds
+overnight-results/*-oracle.rds
+overnight-results/deadline.rds
+overnight-results/workflow-state.json
+overnight-results/qa/
+overnight-results/replay-*.log
+overnight-results/replay-*.rds
+overnight-results/diagnostic-*.rds
+overnight-results/network_off*.rds
+overnight-results/g30a-reproducer.mps

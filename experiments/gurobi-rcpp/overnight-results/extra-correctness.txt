@@ -1,0 +1,4 @@
+PASS: all-anchor static cuts preserve 314 enumerated connected plans
+15 exhaustive graphs x six new variants match optima/infeasibility.
+12x12 native repair proposals: 120 final cost 73.781 initial 73.781
+Gurobi MaxMemUsed GB: 0.040852748

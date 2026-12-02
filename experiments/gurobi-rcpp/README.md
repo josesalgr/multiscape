@@ -431,3 +431,91 @@ problem gaps of about 41.0%, 52.9% and 56.2%, respectively. Thus the previous
 millisecond behavior on structured two-terminal grids does not carry over to
 these random-cost multi-terminal instances. This limited-budget experiment
 does not establish which formulation reaches a proven optimum fastest.
+
+## Overnight study: steps 1-6 (2 December 2026)
+
+The completed study is in [the illustrated PDF](../../output/pdf/multiscape-conectividad-callbacks-informe.pdf)
+and [the HTML report](overnight-results/informe.html). It includes 193 main MIP
+runs, 18 exploratory pilots, six fixed-node controls, 676 tabulated native
+correctness checks, 30 additional exhaustive checks of an independent exact
+oracle, and 36 fixed-oracle model/API checks. Timed solves were sequential,
+one thread, with 60/300/900-second budgets. Nine fixtures cover two cost seeds
+per 20/30/40 grid (4/6/8 terminals), holes, a bottleneck and a tree.
+
+Important correctness findings supersede any apparent certification advantage
+in the earlier timing tables:
+
+* Both prioritizr 8.1.0 and GitHub 9.0.1.1 at commit
+  `1461139cdca5b8f8808682d71f649578452c50db` are order dependent in the
+  counterexample: 4/30 permutations give the correct optimum, 3 give higher
+  optima and 23 falsely declare infeasibility. The isolated current-version
+  installation did not replace the original library. See
+  [the three-vertex reproducer](prioritizr-order-reproducer.R).
+* Gurobi 12.0.2 reports `OPTIMAL 204.195` for `g30a` with default network cuts,
+  although a connected plan of cost **203.083** is feasible in the same model.
+  The official R interface, native recording callback, and native call without
+  a callback reproduce this. Two main-bank certificates are invalidated; raw
+  data are preserved in `invalid-certificates.csv`, while `all-results.csv`
+  marks `INVALID_CERTIFICATE` and excludes their final bounds/gaps.
+* With `NetworkCuts=0`, the observed false certification disappears within the
+  180-second diagnostic budget. An isolated Gurobi 14.0.0 Python replay of the
+  same MPS/start also returns a consistent time-limited bound. Version 14's
+  official release notes describe a compatible network-cut bug fix; attribution
+  to that exact vendor bug remains an inference. No global installation changed.
+  The synthetic `g30a-reproducer.mps.gz` and JSON start/parameters are retained.
+  Do not treat the original 12.0.2 configuration as a production recommendation.
+
+Positive results:
+
+* Reusing the split-network topology preserves cuts/bounds/counters at exactly
+  100 nodes and reduces internal separation time by factors **6.29 / 6.04 /
+  8.21** on the three grids. This is not a whole-solve speedup claim.
+* BFS layers from **all mandatory terminals** improve the initial formulation
+  much more than root-only layers; with selective fractional separation, the
+  median non-tree 60-second gap drops from **40.1% to 27.9%**.
+* Fast multistart/MST/local-reconnection starts reduce previous regular-grid
+  start costs by **14.2% median**, with about **0.2 s median** construction cost.
+* A separate subset DP for positive node-weighted Steiner solves these nine
+  few-terminal instances exactly in well under a second of native computation
+  in this environment. It is an independent oracle and a specialized option,
+  not a replacement for general ecological targets, actions or epsilon models.
+  Every reconstructed optimum extends to the actual compiled base and flow
+  models in both R and Rcpp. See `exact-oracles.csv` and
+  `oracle-model-feasibility.csv`.
+
+The main validated best costs, MIP-only bounds, true optima, costs above the
+oracle, times to 1%/5% reported gap, callback profiles and maps are all exported
+under `overnight-results/`. Raw per-run RDS files remain local (ignored by Git).
+`reported_status/bound/gap` preserve original observations; `certificate_valid`
+records independent validation. Submitted cut counters include repeats and do
+not count unique retained constraints. Sampling and single-run DP timings are
+explicitly distinguished from statistical performance claims in the report.
+
+### Reproduction
+
+Use the R/toolchain/library environment described above. For exact replay of
+the initial screen, set `MULTISCAPE_BRIDGE_SOURCE` to
+`experiments/gurobi-rcpp/snapshots/bridge-screen.cpp`, whose SHA256 matches
+`source-hashes.json`, then run `overnight-run.R correctness`, `pilot`, and
+`screen` from the repository root. Remove that environment override before
+the v2 experiments, which require the new repair/memory interfaces.
+
+After the 108-job screen, `overnight-workflow.ps1 -ScreenProcessId 0` runs the
+additional correctness gate, extra ablations, fixed-node controls, adaptive
+300/900-second stages, stochastic-start sweep and report analysis. The original
+workflow intentionally stopped when its exact oracle discovered the invalid
+certificate; the final analysis now quarantines it rather than silently accepting
+it. Benchmark job IDs checkpoint and skip on restart. The stored absolute
+deadline must be reset to a suitable future deadline for another experiment;
+do not use the historical deadline as a new budget.
+
+`overnight-analyze.R` independently validates all completed plans, runs the
+exact oracle and emits figures/tables. `overnight-report.py` builds PDF/HTML;
+`overnight-qa.py` renders the PDF for visual review. The extra diagnosis scripts
+replay the saved case, toggle network cuts, and test the newer isolated backend.
+For new optimization work use a validated backend and explicitly consider
+`params$NetworkCuts <- 0L` on the affected older version; the legacy scripts
+retain the original parameters for scientific reproducibility.
+
+All changes remain experimental; no new public multiscape connectivity API,
+production default or GECOT experiment is introduced by this study.

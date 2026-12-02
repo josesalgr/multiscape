@@ -1,0 +1,7 @@
+*.cpp text eol=lf
+*.h text eol=lf
+*.R text eol=lf
+*.py text eol=lf
+*.ps1 text eol=lf
+*.png binary
+*.mps.gz binary

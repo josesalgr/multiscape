@@ -1,0 +1,6 @@
+PASS feasibility independently revalidated for all checkpoints: connectivity, mandatory terminals, integrality and objective.
+INVALIDATED certificates above exact DP optimum: 2
+Remaining reported bounds are consistent with the independently known exact optimum; invalid final bounds/gaps are excluded.
+Completed benchmark jobs 193 pilot 18
+Native correctness rows 586
+Pilot timings excluded from all-results.csv and substantive performance summaries.

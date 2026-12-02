@@ -1,0 +1,22 @@
+[
+  {
+    "Algorithm": "SHA256",
+    "Hash": "E945827D8682F41FB81479EBCD2D60CCEC09F9B77CDAE48763294599000E820F",
+    "Path": "experiments/gurobi-rcpp/bridge.cpp"
+  },
+  {
+    "Algorithm": "SHA256",
+    "Hash": "DA7608FC413688F992C0C3B072271C3290E48EF4F0C40C7BD79250C843EC3790",
+    "Path": "experiments/gurobi-rcpp/repair-heuristic.h"
+  },
+  {
+    "Algorithm": "SHA256",
+    "Hash": "09E535FE0943BC73E75502C1F93CF9BF307FE6DCA1719660BE4FD0041CCF24EB",
+    "Path": "experiments/gurobi-rcpp/overnight-run-v2.R"
+  },
+  {
+    "Algorithm": "SHA256",
+    "Hash": "C5727E211C63D98FCE092A426355509A5DEEB49B7A77D4A008B1BB5501FE63B4",
+    "Path": "experiments/gurobi-rcpp/overnight-extra-functions.R"
+  }
+]

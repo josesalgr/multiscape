@@ -1,0 +1,1 @@
+PASS: six fractional vectors checked against all 128 vertex separators each; all static rows and a fractional cut preserve all connected 3x3 selections; three cost instances match exhaustive optima in all enhanced variants; disconnected graph remains infeasible.

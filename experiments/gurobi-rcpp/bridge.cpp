@@ -4,6 +4,8 @@
 #include <cmath>
 #include <queue>
 #include <algorithm>
+#include <chrono>
+#include <functional>
 using namespace Rcpp;
 
 // C API avoids the compiler-specific ABI of Gurobi's C++ libraries.
@@ -20,6 +22,8 @@ struct MipsolEvent {
 };
 struct MipsolRecorder {
   std::vector<MipsolEvent> events;
+  std::vector<MipsolEvent> progress;
+  double last_progress = -1;
   std::vector<double> objective, candidate;
   double constant = 0;
   int error = 0;
@@ -31,7 +35,16 @@ struct MipsolRecorder {
   std::vector<std::vector<int>> adjacency;
   bool fractional = false;
   int node_calls = 0, fractional_cuts = 0, mincut_calls = 0;
+  bool root_only = false, reuse_network = false;
+  int target_limit = 0;
+  double fractional_seconds = 0, lazy_seconds = 0;
+  bool repair = false;
+  bool mandatory_representative = false;
+  double repair_interval = 2, last_repair = -1e20, repair_seconds = 0;
+  int repair_proposals = 0;
+  std::vector<int> allowed, mandatory;
 };
+#include "repair-heuristic.h"
 
 // Dinic on a split-vertex network. Residual capacities are native doubles.
 struct CutNetwork {
@@ -88,6 +101,22 @@ struct CutNetwork {
   }
 };
 struct VertexCut { double capacity; std::vector<int> nodes; };
+void reset_split_network(CutNetwork& network,const std::vector<double>& x) {
+  int n=x.size();
+  for(int v=0;v<2*n;++v) for(auto& edge:network.graph[v]) {
+    edge.capacity = (v%2==0 && edge.to==v+1) ? std::max(0.0,std::min(1.0,x[v/2])) :
+      ((v%2==1 && edge.to%2==0 && edge.to!=v-1) ? n+1.0 : 0.0);
+  }
+}
+VertexCut reused_vertex_cut(CutNetwork& network,const std::vector<double>& x,int root,int target,double limit) {
+  reset_split_network(network,x);
+  VertexCut cut{network.flow(2*root+1,2*target,limit),{}};
+  if(cut.capacity<limit-1e-7) {
+    auto reached=network.reachable(2*root+1);
+    for(int j=0;j<static_cast<int>(x.size());++j) if(reached[2*j] && !reached[2*j+1]) cut.nodes.push_back(j);
+  }
+  return cut;
+}
 VertexCut vertex_cut(const std::vector<double>& x,
                      const std::vector<std::vector<int>>& adjacency,
                      int root,int target,double limit) {
@@ -107,7 +136,7 @@ VertexCut vertex_cut(const std::vector<double>& x,
 
 // Diagnostic entry point exercises exactly the min-cut routine used by MIPNODE.
 // [[Rcpp::export]]
-List rooted_vertex_cut(NumericVector selection,IntegerMatrix edges,int root,int target) {
+List rooted_vertex_cut(NumericVector selection,IntegerMatrix edges,int root,int target,bool reuse=false) {
   int n=selection.size();
   if(root<1 || root>n || target<1 || target>n || root==target || edges.ncol()!=2)
     stop("Invalid cut diagnostic input");
@@ -120,7 +149,17 @@ List rooted_vertex_cut(NumericVector selection,IntegerMatrix edges,int root,int 
     if(i==j) stop("Diagnostic self edge");
     adjacency[i].push_back(j); adjacency[j].push_back(i);
   }
-  VertexCut cut=vertex_cut(x,adjacency,root-1,target-1,n+1.0);
+  VertexCut cut;
+  if(reuse) {
+    CutNetwork network(2*n);
+    for(int v=0;v<n;++v) {
+      network.add(2*v,2*v+1,0);
+      for(int j:adjacency[v]) network.add(2*v+1,2*j,n+1.0);
+    }
+    // Reset twice to test restoration after an earlier residual flow.
+    reused_vertex_cut(network,x,root-1,target-1,n+1.0);
+    cut=reused_vertex_cut(network,x,root-1,target-1,n+1.0);
+  } else cut=vertex_cut(x,adjacency,root-1,target-1,n+1.0);
   IntegerVector nodes(cut.nodes.size());
   for(size_t k=0;k<cut.nodes.size();++k) nodes[k]=cut.nodes[k]+1;
   return List::create(_["capacity"]=cut.capacity,_["nodes"]=nodes);
@@ -130,6 +169,11 @@ int separate_fractional(MipsolRecorder& log,void* cbdata) {
   ++log.node_calls;
   int status=0,code=GRBcbget(cbdata,GRB_CB_MIPNODE,GRB_CB_MIPNODE_STATUS,&status);
   if(code || status!=GRB_OPTIMAL) return code;
+  if(log.root_only) {
+    double nodes=0;
+    code=GRBcbget(cbdata,GRB_CB_MIPNODE,GRB_CB_MIPNODE_NODCNT,&nodes);
+    if(code || nodes>0) return code;
+  }
   code=GRBcbget(cbdata,GRB_CB_MIPNODE,GRB_CB_MIPNODE_REL,log.candidate.data());
   if(code) return code;
   int n=log.columns.size(); std::vector<double> x(n); std::vector<int> order;
@@ -139,9 +183,23 @@ int separate_fractional(MipsolRecorder& log,void* cbdata) {
   }
   std::stable_sort(order.begin(),order.end(),[&](int a,int b){return x[a]>x[b];});
   int added=0;
+  int tested=0;
+  std::unique_ptr<CutNetwork> reused;
+  if(log.reuse_network) {
+    reused.reset(new CutNetwork(2*n));
+    for(int v=0;v<n;++v) {
+      reused->add(2*v,2*v+1,0);
+      for(int j:log.adjacency[v]) reused->add(2*v+1,2*j,n+1.0);
+    }
+  }
   for(int target:order) {
+    if(log.target_limit>0 && tested++>=log.target_limit) break;
     ++log.mincut_calls;
-    VertexCut cut=vertex_cut(x,log.adjacency,log.root,target,x[target]);
+    VertexCut cut;
+    if(reused) {
+      // Reuse allocations/topology across sinks; reset residuals before each flow.
+      cut=reused_vertex_cut(*reused,x,log.root,target,x[target]);
+    } else cut=vertex_cut(x,log.adjacency,log.root,target,x[target]);
     if(cut.capacity>=x[target]-1e-6) continue;
     double lhs=0; std::vector<int> index; std::vector<double> value;
     for(int j:cut.nodes) { lhs+=x[j]; index.push_back(log.columns[j]); value.push_back(1); }
@@ -179,7 +237,11 @@ int separate_connectivity(MipsolRecorder& log, void* cbdata, MipsolEvent& event)
       if(label[j]!=static_cast<int>(k) && !marked[j]) {
         marked[j]=1; index.push_back(log.columns[j]); value.push_back(1);
       }
-    index.push_back(log.columns[components[k][0]]); value.push_back(-1);
+    int representative=components[k][0];
+    if(log.mandatory_representative) for(int v:components[k]) if(log.mandatory[v]) {
+      representative=v;break;
+    }
+    index.push_back(log.columns[representative]); value.push_back(-1);
     int code=GRBcblazy(cbdata,index.size(),index.data(),value.data(),GRB_GREATER_EQUAL,0);
     if(code) return code;
     ++event.cuts; ++log.cuts;
@@ -194,8 +256,22 @@ int __stdcall record_mipsol_callback(GRBmodel*, void* cbdata, int where,
                                     void* userdata) noexcept {
   auto& log = *static_cast<MipsolRecorder*>(userdata);
   try {
+    if(where==GRB_CB_MIP) {
+      MipsolEvent e{};
+      int code=GRBcbget(cbdata,where,GRB_CB_RUNTIME,&e.seconds);
+      if(!code && e.seconds-log.last_progress>=1 && log.progress.size()<40000) {
+        code=GRBcbget(cbdata,where,GRB_CB_MIP_OBJBST,&e.objective);
+        if(!code) code=GRBcbget(cbdata,where,GRB_CB_MIP_OBJBND,&e.bound);
+        if(!code) code=GRBcbget(cbdata,where,GRB_CB_MIP_NODCNT,&e.nodes);
+        if(!code) { log.progress.push_back(e); log.last_progress=e.seconds; }
+      }
+      if(code) log.error=code;
+      return code ? 1 : 0;
+    }
     if(where==GRB_CB_MIPNODE && log.fractional) {
+      auto begun=std::chrono::steady_clock::now();
       int code=separate_fractional(log,cbdata);
+      log.fractional_seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-begun).count();
       if(code) log.error=code;
       return code ? 1 : 0;
     }
@@ -214,8 +290,16 @@ int __stdcall record_mipsol_callback(GRBmodel*, void* cbdata, int where,
     event.recomputed=log.constant;
     for (size_t j=0;j<log.candidate.size();++j)
       event.recomputed+=log.objective[j]*log.candidate[j];
+    auto lazy_begun=std::chrono::steady_clock::now();
     if(log.connectivity && (code=separate_connectivity(log,cbdata,event))) {
       log.error=code; return 1;
+    }
+    log.lazy_seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-lazy_begun).count();
+    if(log.repair && event.cuts) {
+      auto repair_begun=std::chrono::steady_clock::now();
+      code=repair_connectivity(log,cbdata,event.seconds);
+      log.repair_seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-repair_begun).count();
+      if(code) { log.error=code;return 1; }
     }
     // Truncating the recorder must never skip feasibility enforcement.
     if (log.events.size() >= 10000) { ++log.dropped; return 0; }
@@ -332,6 +416,19 @@ List solve_gurobi_rcpp(List input, List params, bool record_mipsol = false,
     }
     recorder.root=root; recorder.connectivity=true;
     recorder.fractional=config.containsElementNamed("fractional") && as<bool>(config["fractional"]);
+      recorder.repair=config.containsElementNamed("repair") && as<bool>(config["repair"]);
+      recorder.mandatory_representative=config.containsElementNamed("mandatory_representative") && as<bool>(config["mandatory_representative"]);
+      if(config.containsElementNamed("repair_interval")) recorder.repair_interval=as<double>(config["repair_interval"]);
+      if(!std::isfinite(recorder.repair_interval) || recorder.repair_interval<.1) stop("repair_interval must be finite and at least 0.1 seconds");
+      recorder.allowed.resize(vertices);recorder.mandatory.resize(vertices);
+      for(int j=0;j<vertices;++j) {
+        recorder.allowed[j]=ub[recorder.columns[j]]>.5;
+        recorder.mandatory[j]=lb[recorder.columns[j]]>.5;
+      }
+      recorder.root_only=config.containsElementNamed("root_only") && as<bool>(config["root_only"]);
+      recorder.reuse_network=config.containsElementNamed("reuse_network") && as<bool>(config["reuse_network"]);
+      recorder.target_limit=config.containsElementNamed("target_limit") ? as<int>(config["target_limit"]) : 0;
+      if(recorder.target_limit<0) stop("target_limit must be nonnegative");
     checked(GRBsetintparam(GRBgetenv(rawmodel),"LazyConstraints",1),rawenv);
     if(recorder.fractional) checked(GRBsetintparam(GRBgetenv(rawmodel),"PreCrush",1),rawenv);
   }
@@ -365,6 +462,9 @@ List solve_gurobi_rcpp(List input, List params, bool record_mipsol = false,
   if(GRBgetdblattr(rawmodel,"NodeCount",&nodes)!=0) nodes=NA_REAL;
   if(count>0 && GRBgetdblattr(rawmodel,"MIPGap",&gap)!=0) gap=NA_REAL;
   out["objbound"]=bound; out["nodecount"]=nodes; out["mipgap"]=gap;
+  double peak_memory=NA_REAL;
+  if(GRBgetdblattr(rawmodel,"MaxMemUsed",&peak_memory)!=0) peak_memory=NA_REAL;
+  out["max_memory_gb"]=peak_memory;
   if (count>0) {
     NumericVector x(n); double value=0;
     checked(GRBgetdblattrarray(rawmodel,"X",0,n,x.begin()),rawenv);
@@ -372,6 +472,12 @@ List solve_gurobi_rcpp(List input, List params, bool record_mipsol = false,
     out["x"]=x; out["objval"]=value;
   }
   if (record_mipsol) {
+    NumericVector pt(recorder.progress.size()),pu(pt.size()),pl(pt.size()),pn(pt.size());
+    for(int k=0;k<pt.size();++k) {
+      pt[k]=recorder.progress[k].seconds; pu[k]=recorder.progress[k].objective;
+      pl[k]=recorder.progress[k].bound; pn[k]=recorder.progress[k].nodes;
+    }
+    out["progress"]=DataFrame::create(_["seconds"]=pt,_["objective"]=pu,_["bound"]=pl,_["nodes"]=pn);
     int size=recorder.events.size();
     NumericVector seconds(size), objective(size), bound(size), nodes(size), recomputed(size);
     IntegerVector solutions(size),components(size),cuts(size);
@@ -393,6 +499,10 @@ List solve_gurobi_rcpp(List input, List params, bool record_mipsol = false,
     out["mipnode_calls"]=recorder.node_calls;
     out["fractional_cuts"]=recorder.fractional_cuts;
     out["mincut_calls"]=recorder.mincut_calls;
+    out["fractional_seconds"]=recorder.fractional_seconds;
+    out["lazy_seconds"]=recorder.lazy_seconds;
+    out["repair_seconds"]=recorder.repair_seconds;
+    out["repair_proposals"]=recorder.repair_proposals;
   }
   return out;
 }

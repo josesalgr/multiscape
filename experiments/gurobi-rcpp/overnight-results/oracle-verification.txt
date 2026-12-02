@@ -1,0 +1,1 @@
+PASS: subset DP matches exhaustive optima/infeasibility on 30 random 3x3 graphs; all nine large reconstructed plans independently connected, mandatory and cost-consistent.

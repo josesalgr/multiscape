@@ -1,0 +1,12 @@
+"phase","status","id"
+"extended","INVALID_CERTIFICATE",1
+"long","INVALID_CERTIFICATE",1
+"fixed","NODE_LIMIT",6
+"extra","OPTIMAL",6
+"pilot","OPTIMAL",6
+"screen","OPTIMAL",9
+"extended","TIME_LIMIT",5
+"extra","TIME_LIMIT",48
+"long","TIME_LIMIT",24
+"pilot","TIME_LIMIT",12
+"screen","TIME_LIMIT",99

@@ -15,4 +15,4 @@ if (.Platform$OS.type == "windows") {
   stopifnot(length(libs) == 1L)
   Sys.setenv(PKG_LIBS = paste0('"', libs, '" -Wl,-rpath,"', file.path(home, "lib"), '"'))
 }
-Rcpp::sourceCpp("experiments/gurobi-rcpp/bridge.cpp")
+Rcpp::sourceCpp(Sys.getenv("MULTISCAPE_BRIDGE_SOURCE","experiments/gurobi-rcpp/bridge.cpp"))
