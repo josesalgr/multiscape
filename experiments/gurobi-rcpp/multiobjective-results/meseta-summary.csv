@@ -1,0 +1,4 @@
+"method","runs","valid","optimal","median_total_seconds","median_gap_percent","heuristic_feasible","max_residual","independent_external_id_checks"
+"flow",9,9,9,0.0800000000000018,0,0,0,TRUE
+"callbacks",9,9,9,0.0800000000000001,0,0,0,TRUE
+"callbacks_heuristic",9,9,9,6.22,0,6,0,TRUE

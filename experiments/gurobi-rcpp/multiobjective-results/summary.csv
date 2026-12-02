@@ -1,0 +1,10 @@
+"case","method","runs","valid","optimal","time_limit","median_total_seconds","median_point_seconds","median_gap_percent","median_cost_excess_percent","max_cost_excess_percent","pooled_best","heuristic_feasible","heuristic_improved_previous","fractional_seconds","wall_seconds"
+"sim64_t30","callbacks",15,15,15,0,3.76999999999999,0.75,0,0,0,15,0,0,0.656844100000006,11.33
+"sim64_t70","callbacks",15,15,15,0,7.16,0.829999999999998,0,0,0,15,0,0,1.34405460000002,21.45
+"tiny6","callbacks",7,7,7,0,0.0400000000000027,0,0,0,0,7,0,0,0.0001215,0.0400000000000027
+"sim64_t30","callbacks_heuristic",15,15,15,0,14.7,2.83000000000001,0,0,0,15,12,12,0.699615300000006,42.8
+"sim64_t70","callbacks_heuristic",15,15,15,0,18.55,2.78,0,0,0,15,12,12,1.57458040000002,55.72
+"tiny6","callbacks_heuristic",7,7,7,0,14.05,2,0,0,0,7,7,6,9.85e-05,14.05
+"sim64_t30","flow",15,15,15,0,11.21,1.44,0,0,0,15,0,0,0,33.28
+"sim64_t70","flow",15,15,15,0,14.42,2.75,0,0,0,15,0,0,0,45.85
+"tiny6","flow",7,7,7,0,0.0999999999999979,0.00999999999999979,0,0,0,7,0,0,0,0.0999999999999979

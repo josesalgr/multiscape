@@ -1,0 +1,13 @@
+{
+  "initial_runs": 111,
+  "recheck_runs": 45,
+  "final_comparison_runs": 111,
+  "initial_overshoots": 2,
+  "initial_optimal": 109,
+  "recheck_optimal": 45,
+  "final_optimal": 111,
+  "recheck_max_wall_seconds": 9.19,
+  "recheck_overshoots": 0,
+  "cause": "unconfirmed; do not infer workstation suspension or solver defect from timing alone",
+  "policy": "repeat entire sim64_t70 case; retain original pass and raw recheck; no per-run cherry-picking"
+}

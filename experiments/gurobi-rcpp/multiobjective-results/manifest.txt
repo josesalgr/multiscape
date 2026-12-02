@@ -1,0 +1,11 @@
+Gurobi 14.0.0
+multiscape 1.4.4
+R 4.4.1
+run_count 111
+threads 1
+seeds 1 2 3
+per_epsilon_budget_seconds 20
+heuristic_budget_seconds 2
+real_carbon_range 0 to 95% of observed feasible flow maximum
+shared_compilation_and_anchors_excluded_from_comparison_budgets; all_arm_preparation_included
+no_DP_used_for_full_multiobjective_problem
