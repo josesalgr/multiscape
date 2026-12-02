@@ -1,0 +1,10 @@
+prioritizr 9.0.1.2
+prioritizr_commit e128ed9f0019abfac9187a65116a06870fd11f89
+native_Gurobi 14.0.0
+runs 230
+threads 1
+seeds 1 2 3; tiny seed 1
+nominal_seconds_per_solve 20; includes epsilon and start preparation
+case compilation and connectivity setup timed separately; excluded from solve timing
+all compiled models solved with the same native bridge; public prioritizr solve() not timed
+prioritizr_callbacks and prioritizr_flow are experimental replacements, not built-in package options

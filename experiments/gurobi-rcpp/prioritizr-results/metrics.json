@@ -1,0 +1,18 @@
+{
+  "prioritizr_version": "9.0.1.2",
+  "commit": "e128ed9f0019abfac9187a65116a06870fd11f89",
+  "gurobi": "14.0.0",
+  "total_runs": 230,
+  "exact_replacement_runs": 184,
+  "exact_same_optimum": 184,
+  "native_runs": 46,
+  "native_same_optimum": 3,
+  "native_higher": 31,
+  "native_false_infeasible": 12,
+  "overshoots": 0,
+  "max_exact_cost_delta": 0,
+  "original_order_admitted": 69,
+  "true_feasible_tiny": 296,
+  "fixed_native_checks": 1184,
+  "fixed_exact_checks": 888
+}

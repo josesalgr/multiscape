@@ -4,6 +4,8 @@ Makevars.local
 multiobjective/*.local.rds
 multiobjective-results/*.local.rds
 multiobjective-results/qa/
+prioritizr-results/*.local.rds
+prioritizr-comparison/*.local.rds
 real-results/captures/
 real-results/*-map.rds
 real-results/action-decisions.rds

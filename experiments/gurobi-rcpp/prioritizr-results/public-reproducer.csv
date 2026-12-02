@@ -1,0 +1,3 @@
+"order","status","objective","prioritizr_version","gurobi_R_package"
+"original","INFEASIBLE",NA,"9.0.1.2","12.0.2"
+"reversed","OPTIMAL",2,"9.0.1.2","12.0.2"
